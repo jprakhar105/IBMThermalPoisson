@@ -1,0 +1,2587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Poisson Solver</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="fem_engine.js"></script>
+  <style>
+    :root {
+      --bg-page: #f6f8fb;
+      --bg-panel: #fcfdfe;
+      --bg-card: #ffffff;
+      --bg-soft: #f1f4f9;
+      --border: #e5e9f0;
+      --border-strong: #cdd5e1;
+      --ink: #111827;
+      --ink-2: #3f4b5b;
+      --ink-muted: #6b7688;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --accent-tint: #eff5ff;
+      --danger: #b91c1c;
+      --radius: 10px;
+      --font-sans: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      font-family: var(--font-sans);
+      background: var(--bg-page);
+      color: var(--ink);
+      font-size: 13.5px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Header Bar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: 68px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+    }
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .brand .subtitle {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .seg-switch {
+      display: inline-flex;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .seg-switch button {
+      border: none;
+      background: transparent;
+      padding: 6px 15px;
+      border-radius: 6px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .seg-switch button.active {
+      background: var(--bg-card);
+      color: var(--ink);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 18px;
+      border-radius: 8px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-quiet {
+      background: transparent;
+      color: var(--ink-2);
+      border-color: var(--border);
+    }
+    .btn-quiet:hover {
+      background: var(--bg-soft);
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+
+    /* Two-Column Spacious Workbench */
+    .layout {
+      display: grid;
+      grid-template-columns: 420px minmax(0, 1fr);
+      min-height: calc(100vh - 68px);
+    }
+
+    aside.inspector {
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      padding: 28px 32px 54px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .inspector-section {
+      padding: 26px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .inspector-section:first-child { padding-top: 4px; }
+    .inspector-section:last-child { border-bottom: none; }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .sec-head h2 {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-2);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    select, input[type="number"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-family: var(--font-sans);
+      font-weight: 500;
+      background: var(--bg-card);
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    select:focus, input[type="number"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.1);
+    }
+
+    .temp-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      transition: opacity 0.15s ease;
+    }
+    .temp-box.dimmed {
+      opacity: 0.55;
+    }
+    .temp-note {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      line-height: 1.5;
+    }
+
+    /* Sliders */
+    .slider-field {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .slider-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-2);
+    }
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--bg-soft);
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Live Placement Preview */
+    .placement-box {
+      display: grid;
+      grid-template-columns: 136px 1fr;
+      gap: 18px;
+      align-items: center;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .placement-svg {
+      width: 136px;
+      height: 136px;
+      border-radius: 7px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .placement-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      line-height: 1.55;
+    }
+    .placement-title {
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .reset-link {
+      align-self: flex-start;
+      border: none;
+      background: none;
+      font-family: var(--font-sans);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 0;
+    }
+    .reset-link:hover { text-decoration: underline; }
+
+    /* Custom Composite CSG Builder */
+    .csg-builder {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .csg-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .csg-part {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+    .csg-part-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .csg-part-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .csg-part-grid.cols-4 {
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .csg-mini-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+    .csg-mini-field input, .csg-part-top select {
+      padding: 5px 7px;
+      font-size: 11.5px;
+    }
+    .csg-del {
+      border: none;
+      background: none;
+      color: var(--ink-muted);
+      font-size: 15px;
+      cursor: pointer;
+      padding: 0 4px;
+      line-height: 1;
+    }
+    .csg-del:hover { color: var(--danger); }
+    .csg-add-btn {
+      border: 1px dashed var(--border-strong);
+      background: transparent;
+      color: var(--accent);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .csg-add-btn:hover { background: var(--accent-tint); border-color: var(--accent); }
+
+    /* Info Icon */
+    .info-btn {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--ink-muted);
+      font-family: Georgia, serif;
+      font-size: 11px;
+      font-style: italic;
+      font-weight: 700;
+      display: inline-grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.12s ease;
+    }
+    .info-btn:hover, .info-btn:focus-visible {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+      outline: none;
+    }
+
+    /* Main Stage */
+    main.stage {
+      padding: 34px 42px 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      min-width: 0;
+    }
+
+    .error-banner {
+      display: none;
+      padding: 14px 18px;
+      border-radius: var(--radius);
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--danger);
+      font-size: 13px;
+    }
+
+    /* Editorial Overview */
+    .overview {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .overview-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .overview-title {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .overview-title h2 {
+      font-size: 15.5px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+    .equation {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--accent);
+      background: var(--accent-tint);
+      padding: 4px 11px;
+      border-radius: 6px;
+    }
+    .overview p {
+      font-size: 13px;
+      color: var(--ink-2);
+      line-height: 1.75;
+      max-width: 88ch;
+      font-weight: 400;
+    }
+    .overview.collapsed p { display: none; }
+    .text-toggle {
+      border: none;
+      background: none;
+      font-family: var(--font-sans);
+      color: var(--ink-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .text-toggle:hover { color: var(--ink); }
+
+    /* Summary Strip */
+    .stats-bar {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px 0;
+    }
+    .stat-item {
+      flex: 1 1 135px;
+      padding: 0 18px;
+      border-right: 1px solid var(--border);
+    }
+    .stat-item:first-child { padding-left: 0; }
+    .stat-item:last-child { border-right: none; padding-right: 0; }
+    .stat-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-top: 5px;
+      white-space: nowrap;
+    }
+
+    /* Field & Overlay Controls */
+    .plot-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px 22px;
+    }
+
+    .tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tab {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--ink-2);
+      padding: 8px 15px;
+      border-radius: 8px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .tab:hover { border-color: var(--border-strong); color: var(--ink); }
+    .tab.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    .overlay-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-2);
+    }
+    .overlay-group select {
+      width: auto;
+      padding: 7px 11px;
+      font-size: 12px;
+    }
+    .toggle-opt {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .toggle-opt input { accent-color: var(--accent); cursor: pointer; }
+
+    /* 3D Navigation Bar */
+    .slice-bar {
+      display: none;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 22px;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .slice-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px 20px;
+    }
+    .slice-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-2);
+    }
+    .slice-group select { width: auto; padding: 7px 11px; font-size: 12px; }
+    .slice-group input[type="range"] { width: 170px; }
+
+    .snap-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      color: var(--ink-2);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .snap-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-tint); }
+
+    /* Plot Figures */
+    .plot-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+    }
+    .plot-stage.split {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .plot-frame {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .plot-head {
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .plot-head-right {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .mini-switch {
+      display: inline-flex;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .mini-switch button {
+      border: none;
+      background: transparent;
+      padding: 5px 11px;
+      border-radius: 4px;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .mini-switch button.active {
+      background: var(--bg-card);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .cutline-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-2);
+    }
+    .cutline-nav input[type="range"] { width: 120px; }
+
+    .plot-canvas-wrap { padding: 12px 14px 14px; }
+    .plot-canvas {
+      width: 100%;
+      height: 530px;
+      position: relative;
+    }
+    .empty-msg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 36px;
+      text-align: center;
+      color: var(--ink-muted);
+    }
+    .empty-msg .empty-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    /* Elevated Info Card */
+    .info-card {
+      position: fixed;
+      z-index: 120;
+      width: 355px;
+      max-width: calc(100vw - 32px);
+      background: var(--bg-card);
+      color: var(--ink);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 16px 20px;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.14);
+      display: none;
+      pointer-events: none;
+    }
+    .info-card .ic-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 7px;
+    }
+    .info-card .ic-body {
+      font-size: 12.5px;
+      color: var(--ink-2);
+      line-height: 1.65;
+    }
+
+    @media (max-width: 1240px) {
+      .plot-stage.split { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      aside.inspector { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Poisson Solver</h1>
+      <span class="subtitle">2D &amp; 3D Heat Transfer Simulator</span>
+    </div>
+
+    <div class="header-controls">
+      <div class="seg-switch" role="tablist" aria-label="Simulation Dimension">
+        <button id="btn-2d" class="active" onclick="setDim(2, true)">2D</button>
+        <button id="btn-3d" onclick="setDim(3, true)">3D</button>
+      </div>
+      <a class="btn btn-quiet" href="https://github.com/jprakhar105/IBMThermalPoisson" target="_blank" rel="noopener">GitHub</a>
+      <button class="btn btn-quiet" type="button" onclick="downloadOutput('vtk')" title="Download file for ParaView">Export VTK</button>
+      <button class="btn btn-quiet" type="button" onclick="downloadOutput('csv')" title="Download data table">Export CSV</button>
+      <button id="run-btn" class="btn btn-primary" onclick="runSolve()">Run Simulation</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Left Controls Panel -->
+    <aside class="inspector">
+      <!-- 1. Object & Position -->
+      <div class="inspector-section">
+        <div class="sec-head">
+          <h2>Object &amp; Position</h2>
+          <button class="info-btn" type="button" data-info="sec_body">i</button>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>Object Shape</span>
+            <button class="info-btn" type="button" data-info="geometry">i</button>
+          </div>
+          <select id="geometry" onchange="onGeometryChange()"></select>
+        </div>
+
+        <div class="placement-box">
+          <svg id="placement-svg" class="placement-svg" viewBox="-1.05 -1.05 2.1 2.1" aria-label="Object position inside the fluid"></svg>
+          <div class="placement-meta">
+            <span class="placement-title">Fluid Region [-1, 1]</span>
+            <span id="placement-readout">Center (0.00, 0.00), Size 0.50</span>
+            <span>Adjust where the solid object sits inside the surrounding fluid.</span>
+            <button class="reset-link" type="button" onclick="resetPlacement()">Center on origin</button>
+          </div>
+        </div>
+
+        <!-- Custom Composite CSG Builder (Shown when Custom Composite is selected) -->
+        <div id="csg-builder" class="csg-builder">
+          <div class="csg-head">
+            <span>Composite Shape Parts</span>
+            <button class="info-btn" type="button" data-info="csg_builder">i</button>
+          </div>
+          <div id="csg-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+          <button class="csg-add-btn" type="button" onclick="addCSGPart()">+ Add / Cut Shape</button>
+        </div>
+
+        <div id="single-placement-controls" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="two-col">
+            <div class="slider-field">
+              <div class="slider-top">
+                <span>Center X</span>
+                <span class="slider-val" id="val-cx">0.00</span>
+              </div>
+              <input id="cx" type="range" min="-0.55" max="0.55" step="0.05" value="0.00" oninput="syncPlacement()" />
+            </div>
+            <div class="slider-field">
+              <div class="slider-top">
+                <span>Center Y</span>
+                <span class="slider-val" id="val-cy">0.00</span>
+              </div>
+              <input id="cy" type="range" min="-0.55" max="0.55" step="0.05" value="0.00" oninput="syncPlacement()" />
+            </div>
+          </div>
+
+          <div class="slider-field" id="row-cz" style="display:none">
+            <div class="slider-top">
+              <span>Center Z (Depth)</span>
+              <span class="slider-val" id="val-cz">0.00</span>
+            </div>
+            <input id="cz" type="range" min="-0.55" max="0.55" step="0.05" value="0.00" oninput="syncPlacement()" />
+          </div>
+
+          <div class="two-col">
+            <div class="slider-field">
+              <div class="slider-top">
+                <span>Object Size</span>
+                <span class="slider-val" id="val-radius">0.50</span>
+              </div>
+              <input id="radius" type="range" min="0.15" max="0.70" step="0.05" value="0.50" oninput="syncPlacement()" />
+            </div>
+            <div class="slider-field" id="row-angle">
+              <div class="slider-top">
+                <span>Rotation</span>
+                <span class="slider-val" id="val-angle">0&deg;</span>
+              </div>
+              <input id="angle" type="range" min="0" max="180" step="5" value="0" oninput="syncPlacement()" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Grid Detail -->
+      <div class="inspector-section">
+        <div class="sec-head">
+          <h2>Grid Detail</h2>
+          <button class="info-btn" type="button" data-info="sec_mesh">i</button>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>Element Shape</span>
+            <button class="info-btn" type="button" data-info="element">i</button>
+          </div>
+          <select id="element"></select>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>Grid Resolution (Cells per Side)</span>
+            <button class="info-btn" type="button" data-info="mesh_n">i</button>
+          </div>
+          <input id="nx" type="number" value="40" min="4" max="160" />
+        </div>
+      </div>
+
+      <!-- 3. Heat & Materials -->
+      <div class="inspector-section">
+        <div class="sec-head">
+          <h2>Heat &amp; Materials</h2>
+          <button class="info-btn" type="button" data-info="sec_physics">i</button>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <div class="field-label">
+              <span>Object (k&#8321;)</span>
+              <button class="info-btn" type="button" data-info="k1">i</button>
+            </div>
+            <input id="k1" type="number" value="1.0" step="0.5" min="0.001" />
+          </div>
+          <div class="field">
+            <div class="field-label">
+              <span>Fluid (k&#8322;)</span>
+              <button class="info-btn" type="button" data-info="k2">i</button>
+            </div>
+            <input id="k2" type="number" value="10.0" step="0.5" min="0.001" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>Thermal Scenario</span>
+            <button class="info-btn" type="button" data-info="bc">i</button>
+          </div>
+          <select id="bc" onchange="syncTempControls()">
+            <option value="benchmark">Analytical Comparison (Simulated vs. Exact)</option>
+            <option value="heated_body">Heated Object in Fluid (Set Object &amp; Fluid Temps)</option>
+            <option value="heated_plate">Hot Left Wall to Cold Right Wall</option>
+            <option value="convective">Hot Left Wall with Convective Cooling</option>
+          </select>
+        </div>
+
+        <div id="temp-box" class="temp-box dimmed">
+          <div class="two-col">
+            <div class="field">
+              <div class="field-label">
+                <span id="lbl-tbody">Object Temp</span>
+                <button class="info-btn" type="button" data-info="t_body">i</button>
+              </div>
+              <input id="t-body" type="number" value="100.0" step="5.0" />
+            </div>
+            <div class="field">
+              <div class="field-label">
+                <span id="lbl-tfluid">Fluid Temp</span>
+                <button class="info-btn" type="button" data-info="t_fluid">i</button>
+              </div>
+              <input id="t-fluid" type="number" value="20.0" step="5.0" />
+            </div>
+          </div>
+          <div class="temp-note" id="temp-note">
+            Analytical Comparison uses exact far-field temperatures. Switch scenario above to customize object and fluid temperatures.
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>Internal Heat Source (f)</span>
+            <button class="info-btn" type="button" data-info="source">i</button>
+          </div>
+          <input id="source" type="number" value="0.0" step="1.0" />
+        </div>
+      </div>
+
+      <!-- 4. Solver Options -->
+      <div class="inspector-section">
+        <div class="sec-head">
+          <h2>Solver Options</h2>
+          <button class="info-btn" type="button" data-info="sec_numerics">i</button>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>Boundary Transition</span>
+            <button class="info-btn" type="button" data-info="interface">i</button>
+          </div>
+          <select id="interface">
+            <option value="diffuse_cosine">Smooth Cosine Transition</option>
+            <option value="diffuse_tanh">Smooth Tanh Transition</option>
+            <option value="sharp_gauss">Sharp Sampled Boundary</option>
+            <option value="sharp_element">Sharp Cell-by-Cell Boundary</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>Conductivity Mixing</span>
+            <button class="info-btn" type="button" data-info="blending">i</button>
+          </div>
+          <select id="blending">
+            <option value="arithmetic">Linear Blend (Arithmetic)</option>
+            <option value="harmonic">Inverse Blend (Harmonic)</option>
+          </select>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <div class="field-label">
+              <span>Solver</span>
+              <button class="info-btn" type="button" data-info="solver">i</button>
+            </div>
+            <select id="solver">
+              <option value="cg">Conjugate Gradient</option>
+              <option value="bicgstab">BiCGSTAB</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-label">
+              <span>Accelerator</span>
+              <button class="info-btn" type="button" data-info="precond">i</button>
+            </div>
+            <select id="precond">
+              <option value="ssor">SSOR Smoother</option>
+              <option value="jacobi">Diagonal Scaling</option>
+              <option value="none">None</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Main Stage -->
+    <main class="stage">
+      <div id="error-banner" class="error-banner"></div>
+
+      <!-- Calm Editorial Overview (No Random Bold, No Em Dashes) -->
+      <section id="overview-card" class="overview">
+        <div class="overview-top">
+          <div class="overview-title">
+            <h2>Steady-State Heat Transfer: Thermal Poisson Equation</h2>
+            <span class="equation">&minus;&nabla; &middot; (k(x) &nabla;T) = f(x)</span>
+          </div>
+          <button class="text-toggle" id="overview-toggle" onclick="toggleOverview()">Hide overview</button>
+        </div>
+        <p>
+          This simulator computes how temperature T(x) settles across a fluid or medium (conductivity k&#8322;) when a solid
+          object of a different material (conductivity k&#8321;) sits inside it. The opening example compares our simulated
+          temperature field directly against the exact mathematical solution for a centered circle in steady heat flow.
+          From the left panel, you can set custom object and fluid temperatures, move or reshape the body, or switch to
+          a full 3D volume simulation.
+        </p>
+      </section>
+
+      <!-- Horizontal Summary Strip with Set Notation for Temperature -->
+      <section class="stats-bar">
+        <div class="stat-item">
+          <div class="stat-label">Grid Points <button class="info-btn" type="button" data-info="m_dofs">i</button></div>
+          <div class="stat-value" id="m-dofs">-</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Cells <button class="info-btn" type="button" data-info="m_elems">i</button></div>
+          <div class="stat-value" id="m-elems">-</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Solver Steps <button class="info-btn" type="button" data-info="m_iters">i</button></div>
+          <div class="stat-value" id="m-iters">-</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Solve Time <button class="info-btn" type="button" data-info="m_time">i</button></div>
+          <div class="stat-value" id="m-time">-</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Temperature Set <button class="info-btn" type="button" data-info="m_range">i</button></div>
+          <div class="stat-value" id="m-range">-</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Accuracy Error <button class="info-btn" type="button" data-info="m_l2">i</button></div>
+          <div class="stat-value" id="m-err">-</div>
+        </div>
+      </section>
+
+      <!-- Field & Overlay Controls -->
+      <section class="plot-controls">
+        <div class="tabs">
+          <button class="tab active" data-field="T_FEM" onclick="setField('T_FEM')">Temperature</button>
+          <button class="tab" data-field="FluxMag" onclick="setField('FluxMag')">Heat Flow Speed</button>
+          <button class="tab" data-field="Conductivity" onclick="setField('Conductivity')">Material Map</button>
+          <button class="tab" data-field="Phase" onclick="setField('Phase')">Object Mask</button>
+          <button class="tab" data-field="AbsError" id="tab-err" style="display:none" onclick="setField('AbsError')">Difference Map</button>
+        </div>
+
+        <div class="overlay-group">
+          <select id="colormap" onchange="renderPlots()" title="Color Palette">
+            <option value="Turbo">Turbo (Thermal)</option>
+            <option value="Jet">Jet (Classic CFD)</option>
+            <option value="RdBu">Cool to Warm</option>
+            <option value="Viridis">Viridis</option>
+            <option value="Inferno">Inferno</option>
+          </select>
+          <label class="toggle-opt"><input type="checkbox" id="show-streamlines" checked onchange="renderPlots()" /> Flow Lines</label>
+          <label class="toggle-opt"><input type="checkbox" id="show-isotherms" checked onchange="renderPlots()" /> Temp Lines</label>
+          <label class="toggle-opt"><input type="checkbox" id="show-vectors" onchange="renderPlots()" /> Arrows</label>
+          <label class="toggle-opt"><input type="checkbox" id="show-boundary" checked onchange="renderPlots()" /> Object Edge</label>
+        </div>
+      </section>
+
+      <!-- Effortless 3D View & Slice Navigator -->
+      <section id="slice-bar" class="slice-bar">
+        <div class="slice-row">
+          <div class="slice-group">
+            <span>3D Layout</span>
+            <div class="mini-switch">
+              <button id="lay-3d-full" class="active" onclick="setLayout3D('full')">Overall 3D View</button>
+              <button id="lay-3d-split" onclick="setLayout3D('split')">3D + Cross-Section</button>
+            </div>
+            <select id="mode-3d" onchange="renderPlots()">
+              <option value="volume">Filled 3D Volume</option>
+              <option value="isoshells">3D Thermal Shells</option>
+              <option value="orthoslices">Three Intersecting Slices</option>
+            </select>
+            <label class="toggle-opt">
+              <input type="checkbox" id="clip-3d" onchange="renderPlots()" /> Cutaway Open (Y &ge; 0)
+            </label>
+            <button class="info-btn" type="button" data-info="render_3d">i</button>
+          </div>
+        </div>
+
+        <div class="slice-row" id="slice-nav-row" style="display:none">
+          <div class="slice-group">
+            <span>Slice Plane</span>
+            <div class="mini-switch">
+              <button id="ax-z" class="active" onclick="setSliceAxis('z')">XY (Top)</button>
+              <button id="ax-y" onclick="setSliceAxis('y')">XZ (Front)</button>
+              <button id="ax-x" onclick="setSliceAxis('x')">YZ (Side)</button>
+            </div>
+            <input id="slice-idx" type="range" min="0" max="10" value="5" oninput="renderPlots(true)" />
+            <span id="slice-coord" class="slider-val">z = 0.00</span>
+            <button class="snap-btn" type="button" onclick="snapSlice(-0.5)">-0.5</button>
+            <button class="snap-btn" type="button" onclick="snapSlice(0.0)">0.0</button>
+            <button class="snap-btn" type="button" onclick="snapSlice(0.5)">+0.5</button>
+            <button class="info-btn" type="button" data-info="slice_plane">i</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Plot Figures -->
+      <section id="plot-stage" class="plot-stage">
+        <div id="plot-primary-frame" class="plot-frame">
+          <div class="plot-head">
+            <span id="primary-title">Simulated Temperature Field</span>
+            <button class="info-btn" type="button" data-info="viewport_cfd">i</button>
+          </div>
+          <div class="plot-canvas-wrap">
+            <div id="plot-primary" class="plot-canvas">
+              <div class="empty-msg">
+                <span class="empty-title">Loading initial validation example...</span>
+                <span>Comparing our simulated temperature field against the exact analytical solution.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="plot-secondary-frame" class="plot-frame" style="display:none">
+          <div class="plot-head">
+            <span id="secondary-title">Exact Analytical Solution</span>
+            <div class="plot-head-right">
+              <div id="compare-switch" class="mini-switch" style="display:none">
+                <button id="cmp-exact" class="active" onclick="setCompareMode('exact')">Exact Solution</button>
+                <button id="cmp-cutaway" onclick="setCompareMode('cutaway')">Object Cutaway</button>
+                <button id="cmp-error" onclick="setCompareMode('error')">Difference Map</button>
+              </div>
+              <button class="info-btn" type="button" data-info="viewport_3d">i</button>
+            </div>
+          </div>
+          <div class="plot-canvas-wrap">
+            <div id="plot-secondary" class="plot-canvas"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Contour-Linked Profile Curve -->
+      <section id="profile-frame" class="plot-frame" style="display:none">
+        <div class="plot-head">
+          <span id="profile-title">Line Profile</span>
+          <div class="plot-head-right">
+            <div id="cutline-nav" class="cutline-nav">
+              <span>Cut Line:</span>
+              <input id="cut-slider" type="range" min="-0.9" max="0.9" step="0.05" value="0.0" oninput="onCutLineMove()" />
+              <span id="cut-val" class="slider-val">y = 0.00</span>
+              <button class="snap-btn" type="button" onclick="snapCutLine(0.0)">0.0</button>
+            </div>
+            <div class="mini-switch">
+              <button id="pm-temp" class="active" onclick="setProfileMode('temp')">Temperature</button>
+              <button id="pm-flux" onclick="setProfileMode('flux')">Heat Flow</button>
+              <button id="pm-both" onclick="setProfileMode('both')">Both</button>
+            </div>
+            <button class="info-btn" type="button" data-info="viewport_profile">i</button>
+          </div>
+        </div>
+        <div class="plot-canvas-wrap">
+          <div id="plot-profile" class="plot-canvas" style="height: 310px;"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Elevated Contextual Info Card -->
+  <div id="info-card" class="info-card" role="tooltip">
+    <div class="ic-title" id="ic-title"></div>
+    <div class="ic-body" id="ic-body"></div>
+  </div>
+
+  <script>
+    const FONT_FAMILY = "Montserrat, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+
+    const INFO_DOCS = {
+      sec_body: [
+        "Object & Position",
+        "Choose the shape, spatial center (X, Y, Z), size, and rotation of the solid body inside the [-1, 1] fluid domain. Its surface is tracked via a Signed Distance Field (d = 0) without remeshing."
+      ],
+      geometry: [
+        "Object Shape",
+        "Select a built-in 2D/3D shape or choose Custom Composite (Build Shape) to combine multiple shapes with Union, Cut Hole (Difference), and Overlap (Intersection) operations."
+      ],
+      csg_builder: [
+        "Custom Composite Shape Builder",
+        "Combine up to 8 shapes using Constructive Solid Geometry (CSG): start with a Base shape, then Add (Union), Smooth Blend, Cut Hole (Difference), or Intersect additional shapes at any position and size."
+      ],
+      sec_mesh: [
+        "Grid Detail",
+        "Divides the domain into regular finite element cells. With the Immersed Boundary Method, a clean background grid works for any object geometry automatically."
+      ],
+      element: [
+        "Element Shape & Accuracy",
+        "2D: 9-node Quads (Q2) and 6-node Triangles (P2) capture curved temperature fields far more accurately than linear Q1 or P1 elements. 3D supports 8-node (H1), 27-node (H2) cubes and 4-node tetrahedra (T1)."
+      ],
+      mesh_n: [
+        "Grid Resolution",
+        "Number of cells along each side of the box. Higher numbers sharpen the object boundary and improve accuracy, while requiring slightly more compute time (especially in 3D)."
+      ],
+      sec_physics: [
+        "Heat & Materials",
+        "Sets how easily heat travels through the object (k1) compared to the surrounding fluid (k2), along with the boundary scenario and custom object or fluid temperatures."
+      ],
+      k1: [
+        "Object Conductivity (k1)",
+        "Controls how well the solid object conducts heat. When k1 < k2, the body acts as an insulator and heat bends around it. When k1 > k2, heat channels preferentially through the solid."
+      ],
+      k2: [
+        "Surrounding Fluid Conductivity (k2)",
+        "Thermal conductivity of the surrounding fluid or matrix. Larger differences between k1 and k2 produce stronger refraction of heat-flow lines at the object surface."
+      ],
+      bc: [
+        "Thermal Scenario",
+        "Analytical Comparison enforces the exact circular (2D) or spherical (3D) textbook field for side-by-side verification. Heated Object in Fluid pins the solid to Object Temp while holding outer walls at Fluid Temp. Hot-to-Cold Wall drives heat from left to right. Convective Cooling models fluid cooling on the right wall."
+      ],
+      t_body: [
+        "Object / Hot Wall Temperature",
+        "In Heated Object in Fluid mode, pins the immersed solid temperature to this value via an Immersed Boundary penalty term. In wall-driven modes, sets the left hot wall temperature."
+      ],
+      t_fluid: [
+        "Surrounding Fluid / Cold Temperature",
+        "Sets the surrounding fluid wall temperature in Heated Object mode, the right wall temperature in Hot-to-Cold Wall mode, or the ambient fluid temperature in Convective Cooling mode."
+      ],
+      source: [
+        "Internal Heat Source (f)",
+        "Uniform heat generated inside the domain (such as electrical heating). Set to 0 for pure heat transfer driven by walls or object temperature."
+      ],
+      sec_numerics: [
+        "Solver Options",
+        "Controls how conductivity transitions across the immersed boundary and which sparse linear solver solves the finite element equations."
+      ],
+      interface: [
+        "Boundary Transition",
+        "Smooth Cosine and Smooth Tanh gently blend properties across a thin layer around the object edge for smooth contours. Sharp modes switch conductivity directly inside cut cells."
+      ],
+      blending: [
+        "Conductivity Mixing",
+        "Linear Blend (Arithmetic / Voigt) averages k1 and k2 directly. Inverse Blend (Harmonic / Reuss) better preserves normal heat-flow resistance across high-contrast boundaries."
+      ],
+      solver: [
+        "Linear Solver Method",
+        "Conjugate Gradient (PCG) is optimal for symmetric positive-definite heat conduction systems. BiCGSTAB is provided as a general iterative alternative."
+      ],
+      precond: [
+        "Solver Accelerator (Preconditioner)",
+        "SSOR Smoother preconditions the CSR matrix with symmetric Gauss-Seidel sweeps, typically cutting solver steps by 3 to 5 times with zero extra matrix storage."
+      ],
+      m_dofs: ["Grid Points (DOFs)", "Total temperature unknowns solved across the finite element mesh."],
+      m_elems: ["Grid Cells (Elements)", "Total 2D or 3D finite elements assembled into the global stiffness matrix."],
+      m_iters: ["Solver Steps (Iterations)", "Iterative Krylov steps needed to reach 10^-12 relative residual precision."],
+      m_time: ["Solve Time", "Wall-clock time spent solving the sparse linear system in C++17."],
+      m_range: ["Temperature Set", "Interval [T_min, T_max] of all computed nodal temperatures across the domain."],
+      m_l2: ["Accuracy Error (Relative L2)", "Continuous domain-integrated error comparing simulated temperature against the exact analytical formula."],
+      slice_plane: ["Cross-Section Slice", "Cuts a flat 2D plane through the 3D volume. Use the plane buttons (XY, XZ, YZ), quick origin snaps (-0.5, 0.0, +0.5), or the slider to explore internal heat flow."],
+      render_3d: ["3D View Controls", "Switch between a full-width Overall 3D View and a Split view with an interactive cross-section. The object is always centered accurately in the [-1, 1]^3 cube; enable Cutaway to open the front half."],
+      viewport_cfd: ["Simulated Field", "Shows smooth temperature or heat-flow contours with RK4 curved flow lines, constant-temperature contours, a crisp solid body edge, and a subtle line marking the active profile cut."],
+      viewport_3d: ["Comparison / 3D Viewport", "In 2D validation mode, displays the Exact Analytical Solution side-by-side (or switches to the Difference Map). In 3D mode, drag to orbit and scroll to zoom the centered 3D volume."],
+      viewport_profile: ["Line Profile", "Samples Temperature and Heat Flow Speed along the movable horizontal cut line shown on the contour plot. Slide the Cut Line control above to sweep across the object and surrounding fluid."]
+    };
+
+    const GEOMS_2D = [
+      ["circle", "Circle (Validation Example)"],
+      ["ellipse", "Ellipse"],
+      ["rectangle", "Rectangle"],
+      ["rounded_rect", "Rounded Rectangle"],
+      ["annulus", "Hollow Ring (Annulus)"],
+      ["hexagon", "Hexagon"],
+      ["star", "5-Pointed Star"],
+      ["csg_demo", "Dual-Disk with Center Slot"],
+      ["custom_csg", "Custom Composite (Build Shape)"]
+    ];
+    const GEOMS_3D = [
+      ["sphere", "Sphere (3D Validation Example)"],
+      ["box", "Rectangular Block"],
+      ["cylinder", "Vertical Cylinder"],
+      ["ellipsoid", "Ellipsoid"],
+      ["torus", "Torus (Ring)"],
+      ["hollow_sphere", "Hollow Sphere"],
+      ["csg_demo", "Block with Cooling Channel"],
+      ["custom_csg", "Custom Composite (Build Shape)"]
+    ];
+    const PRIMS_2D = [
+      ["circle", "Circle"], ["ellipse", "Ellipse"], ["rectangle", "Rectangle"],
+      ["rounded_rect", "Rounded Rect"], ["annulus", "Hollow Ring"],
+      ["hexagon", "Hexagon"], ["star", "Star"]
+    ];
+    const PRIMS_3D = [
+      ["sphere", "Sphere"], ["box", "Block"], ["cylinder", "Cylinder"],
+      ["ellipsoid", "Ellipsoid"], ["torus", "Torus"], ["hollow_sphere", "Hollow Sphere"]
+    ];
+    const ELEMS_2D = [
+      ["Q2", "Q2 (9-Node Curved Quad, Recommended)"],
+      ["Q1", "Q1 (4-Node Linear Quad)"],
+      ["P2", "P2 (6-Node Curved Triangle)"],
+      ["P1", "P1 (3-Node Linear Triangle)"]
+    ];
+    const ELEMS_3D = [
+      ["H1", "H1 (8-Node Cube, Fastest)"],
+      ["T1", "T1 (4-Node Tetrahedron)"],
+      ["H2", "H2 (27-Node High-Order Cube)"]
+    ];
+
+    let state = {
+      dim: 2,
+      field: "T_FEM",
+      compareMode: "exact",
+      layout3d: "full",
+      sliceAxis: "z",
+      profileMode: "temp",
+      cutCoord: 0.0,
+      csgParts2D: [
+        { op: "base", shape: "rounded_rect", cx: 0.0, cy: 0.0, cz: 0.0, radius: 0.55, angle: 0 },
+        { op: "diff", shape: "circle", cx: -0.25, cy: 0.0, cz: 0.0, radius: 0.16, angle: 0 },
+        { op: "diff", shape: "circle", cx: 0.25, cy: 0.0, cz: 0.0, radius: 0.16, angle: 0 }
+      ],
+      csgParts3D: [
+        { op: "base", shape: "box", cx: 0.0, cy: 0.0, cz: 0.0, radius: 0.52, angle: 0 },
+        { op: "diff", shape: "cylinder", cx: 0.0, cy: 0.0, cz: 0.0, radius: 0.24, angle: 0 }
+      ],
+      lastResult: null,
+      derived: null
+    };
+    let lastRenderedDim = null;
+
+    /* Contextual Info Card */
+    const infoCard = document.getElementById("info-card");
+    const icTitle = document.getElementById("ic-title");
+    const icBody = document.getElementById("ic-body");
+
+    function showInfo(btn) {
+      const entry = INFO_DOCS[btn.dataset.info];
+      if (!entry) return;
+      icTitle.textContent = entry[0];
+      icBody.textContent = entry[1];
+      infoCard.style.display = "block";
+
+      const rect = btn.getBoundingClientRect();
+      const cw = infoCard.offsetWidth, ch = infoCard.offsetHeight, pad = 16;
+      let left = rect.right + 12;
+      if (left + cw > window.innerWidth - pad) left = rect.left - cw - 12;
+      left = Math.max(pad, Math.min(left, window.innerWidth - cw - pad));
+      let top = rect.top - 10;
+      if (top + ch > window.innerHeight - pad) top = window.innerHeight - ch - pad;
+      top = Math.max(pad, top);
+
+      infoCard.style.left = `${left}px`;
+      infoCard.style.top = `${top}px`;
+    }
+    function hideInfo() { infoCard.style.display = "none"; }
+
+    document.querySelectorAll(".info-btn").forEach(btn => {
+      btn.addEventListener("mouseenter", () => showInfo(btn));
+      btn.addEventListener("mouseleave", hideInfo);
+      btn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); showInfo(btn); });
+    });
+    document.addEventListener("click", hideInfo);
+
+    function toggleOverview() {
+      const card = document.getElementById("overview-card");
+      const btn = document.getElementById("overview-toggle");
+      const collapsed = card.classList.toggle("collapsed");
+      btn.textContent = collapsed ? "Show overview" : "Hide overview";
+    }
+
+    function syncTempControls() {
+      const bc = document.getElementById("bc").value;
+      const box = document.getElementById("temp-box");
+      const lblBody = document.getElementById("lbl-tbody");
+      const lblFluid = document.getElementById("lbl-tfluid");
+      const note = document.getElementById("temp-note");
+
+      if (bc === "benchmark") {
+        box.classList.add("dimmed");
+        lblBody.textContent = "Object Temp";
+        lblFluid.textContent = "Fluid Temp";
+        note.textContent = "Analytical Comparison uses exact far-field temperatures. Switch scenario above to set custom object and fluid temperatures.";
+      } else if (bc === "heated_body") {
+        box.classList.remove("dimmed");
+        lblBody.textContent = "Object Temp";
+        lblFluid.textContent = "Fluid Temp";
+        note.textContent = "Holds the immersed solid at Object Temp while outer boundaries remain at Fluid Temp.";
+      } else if (bc === "heated_plate") {
+        box.classList.remove("dimmed");
+        lblBody.textContent = "Hot Wall (Left)";
+        lblFluid.textContent = "Cold Wall (Right)";
+        note.textContent = "Drives heat horizontally from the left wall to the right wall across the immersed object.";
+      } else {
+        box.classList.remove("dimmed");
+        lblBody.textContent = "Hot Wall (Left)";
+        lblFluid.textContent = "Ambient Fluid";
+        note.textContent = "Left wall is fixed at Hot Wall Temp while the right wall cools convectively into Ambient Fluid.";
+      }
+    }
+
+    function resizeAllPlots() {
+      requestAnimationFrame(() => {
+        ["plot-primary", "plot-secondary", "plot-profile"].forEach(id => {
+          const el = document.getElementById(id);
+          if (el && el.offsetParent !== null && el._fullLayout) {
+            Plotly.Plots.resize(el);
+          }
+        });
+      });
+    }
+
+    function setCompareMode(mode) {
+      state.compareMode = mode;
+      document.getElementById("cmp-exact").classList.toggle("active", mode === "exact");
+      document.getElementById("cmp-cutaway").classList.toggle("active", mode === "cutaway");
+      document.getElementById("cmp-error").classList.toggle("active", mode === "error");
+      if (state.lastResult) renderPlots();
+    }
+
+    function setLayout3D(layout) {
+      state.layout3d = layout;
+      document.getElementById("lay-3d-full").classList.toggle("active", layout === "full");
+      document.getElementById("lay-3d-split").classList.toggle("active", layout === "split");
+      if (state.lastResult) {
+        renderPlots();
+        resizeAllPlots();
+      }
+    }
+
+    function setSliceAxis(axis) {
+      state.sliceAxis = axis;
+      ["z", "y", "x"].forEach(a => {
+        document.getElementById(`ax-${a}`).classList.toggle("active", a === axis);
+      });
+      updateSliceRange();
+      if (state.lastResult) renderPlots(true);
+    }
+
+    function snapSlice(val) {
+      if (!state.lastResult || state.lastResult.summary.dim !== 3) return;
+      const arr = state.lastResult.fields[state.sliceAxis];
+      let best = 0, bestD = Infinity;
+      for (let i = 0; i < arr.length; i++) {
+        const d = Math.abs(arr[i] - val);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      document.getElementById("slice-idx").value = best;
+      renderPlots(true);
+    }
+
+    function setProfileMode(mode) {
+      state.profileMode = mode;
+      ["temp", "flux", "both"].forEach(m => {
+        document.getElementById(`pm-${m}`).classList.toggle("active", m === mode);
+      });
+      if (state.lastResult) renderPlots(true);
+    }
+
+    function onCutLineMove() {
+      state.cutCoord = parseFloat(document.getElementById("cut-slider").value);
+      document.getElementById("cut-val").textContent = `y = ${state.cutCoord.toFixed(2)}`;
+      if (state.lastResult) renderPlots(true);
+    }
+
+    function snapCutLine(val) {
+      document.getElementById("cut-slider").value = val.toFixed(2);
+      onCutLineMove();
+    }
+
+    /* Custom Composite CSG Builder UI */
+    function activeCSGParts() {
+      return state.dim === 2 ? state.csgParts2D : state.csgParts3D;
+    }
+
+    function onGeometryChange() {
+      const isCustom = document.getElementById("geometry").value === "custom_csg";
+      document.getElementById("csg-builder").style.display = isCustom ? "flex" : "none";
+      document.getElementById("single-placement-controls").style.display = isCustom ? "none" : "flex";
+      if (isCustom) renderCSGList();
+      drawPlacementPreview();
+    }
+
+    function addCSGPart() {
+      const parts = activeCSGParts();
+      if (parts.length >= 8) return;
+      parts.push({
+        op: "diff",
+        shape: state.dim === 2 ? "circle" : "sphere",
+        cx: 0.25, cy: 0.0, cz: 0.0, radius: 0.18, angle: 0
+      });
+      renderCSGList();
+      drawPlacementPreview();
+    }
+
+    function removeCSGPart(idx) {
+      const parts = activeCSGParts();
+      if (idx === 0 || parts.length <= 1) return;
+      parts.splice(idx, 1);
+      renderCSGList();
+      drawPlacementPreview();
+    }
+
+    function updateCSGPart(idx, key, value) {
+      const parts = activeCSGParts();
+      parts[idx][key] = (key === "op" || key === "shape") ? value : parseFloat(value);
+      drawPlacementPreview();
+    }
+
+    function renderCSGList() {
+      const listEl = document.getElementById("csg-list");
+      const parts = activeCSGParts();
+      const prims = state.dim === 2 ? PRIMS_2D : PRIMS_3D;
+      const primOpts = (sel) => prims.map(([v, l]) =>
+        `<option value="${v}" ${v === sel ? "selected" : ""}>${l}</option>`
+      ).join("");
+
+      listEl.innerHTML = parts.map((p, idx) => {
+        const opHtml = idx === 0
+          ? `<span style="font-size:11.5px;font-weight:600;color:#1d4ed8;">Base Shape</span>`
+          : `<select onchange="updateCSGPart(${idx}, 'op', this.value)">
+               <option value="union" ${p.op === "union" ? "selected" : ""}>Add (Union)</option>
+               <option value="smooth_union" ${p.op === "smooth_union" ? "selected" : ""}>Smooth Add</option>
+               <option value="diff" ${p.op === "diff" ? "selected" : ""}>Cut Hole (Subtract)</option>
+               <option value="intersect" ${p.op === "intersect" ? "selected" : ""}>Overlap (Intersect)</option>
+             </select>`;
+        const delBtn = idx === 0 ? "" : `<button class="csg-del" type="button" title="Remove part" onclick="removeCSGPart(${idx})">&times;</button>`;
+        const extraField = state.dim === 3
+          ? `<div class="csg-mini-field"><span>Z</span><input type="number" step="0.05" min="-0.7" max="0.7" value="${p.cz}" oninput="updateCSGPart(${idx}, 'cz', this.value)" /></div>`
+          : "";
+        return `
+          <div class="csg-part">
+            <div class="csg-part-top">
+              ${opHtml}
+              <select onchange="updateCSGPart(${idx}, 'shape', this.value)">${primOpts(p.shape)}</select>
+              ${delBtn}
+            </div>
+            <div class="csg-part-grid ${state.dim === 3 ? "cols-4" : ""}">
+              <div class="csg-mini-field"><span>X</span><input type="number" step="0.05" min="-0.7" max="0.7" value="${p.cx}" oninput="updateCSGPart(${idx}, 'cx', this.value)" /></div>
+              <div class="csg-mini-field"><span>Y</span><input type="number" step="0.05" min="-0.7" max="0.7" value="${p.cy}" oninput="updateCSGPart(${idx}, 'cy', this.value)" /></div>
+              ${extraField}
+              <div class="csg-mini-field"><span>Size</span><input type="number" step="0.04" min="0.08" max="0.75" value="${p.radius}" oninput="updateCSGPart(${idx}, 'radius', this.value)" /></div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function primitiveSvg(g, r, isCut) {
+      const fill = isCut ? "#f8fafc" : "rgba(29,78,216,0.16)";
+      const stroke = "#1d4ed8";
+      const dash = isCut ? ' stroke-dasharray="0.06 0.04"' : "";
+      if (g === "circle" || g === "sphere" || g === "cylinder") {
+        const rad = g === "cylinder" ? r * 0.85 : r;
+        return `<circle cx="0" cy="0" r="${rad}" fill="${fill}" stroke="${stroke}" stroke-width="0.042"${dash}/>`;
+      }
+      if (g === "ellipse" || g === "ellipsoid") {
+        return `<ellipse cx="0" cy="0" rx="${r * 1.25}" ry="${r * (g === "ellipse" ? 0.70 : 0.88)}" fill="${fill}" stroke="${stroke}" stroke-width="0.042"${dash}/>`;
+      }
+      if (g === "rectangle" || g === "box") {
+        const w = r * (g === "box" ? 1.9 : 1.8), h = r * (g === "box" ? 1.4 : 1.0);
+        return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" stroke-width="0.042"${dash}/>`;
+      }
+      if (g === "rounded_rect") {
+        const w = r * 1.8, h = r * 1.1;
+        return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${r * 0.24}" fill="${fill}" stroke="${stroke}" stroke-width="0.042"${dash}/>`;
+      }
+      if (g === "annulus" || g === "hollow_sphere" || g === "torus") {
+        const rOut = g === "torus" ? r * 1.31 : r * 1.1;
+        const rIn = g === "torus" ? r * 0.59 : r * 0.54;
+        return `<circle cx="0" cy="0" r="${rOut}" fill="${fill}" stroke="${stroke}" stroke-width="0.042"${dash}/>
+                <circle cx="0" cy="0" r="${rIn}" fill="#f8fafc" stroke="${stroke}" stroke-width="0.038" stroke-dasharray="0.06 0.04"/>`;
+      }
+      if (g === "hexagon") {
+        const pts = [];
+        for (let i = 0; i < 6; i++) {
+          const a = (2 * Math.PI * i) / 6;
+          pts.push(`${(r * 1.05 * Math.cos(a)).toFixed(3)},${(-r * 1.05 * Math.sin(a)).toFixed(3)}`);
+        }
+        return `<polygon points="${pts.join(" ")}" fill="${fill}" stroke="${stroke}" stroke-width="0.042"${dash}/>`;
+      }
+      if (g === "star") {
+        const pts = [];
+        for (let i = 0; i < 10; i++) {
+          const rad = i % 2 === 0 ? r * 1.18 : r * 0.52;
+          const a = Math.PI / 2 + (Math.PI * i) / 5;
+          pts.push(`${(rad * Math.cos(a)).toFixed(3)},${(-rad * Math.sin(a)).toFixed(3)}`);
+        }
+        return `<polygon points="${pts.join(" ")}" fill="${fill}" stroke="${stroke}" stroke-width="0.042"${dash}/>`;
+      }
+      if (g === "csg_demo") {
+        if (state.dim === 2) {
+          return `<circle cx="${-r * 0.55}" cy="0" r="${r * 0.82}" fill="${fill}" stroke="${stroke}" stroke-width="0.04"/>
+                  <circle cx="${r * 0.55}" cy="0" r="${r * 0.82}" fill="${fill}" stroke="${stroke}" stroke-width="0.04"/>
+                  <rect x="${-r * 0.225}" y="${-r * 0.45}" width="${r * 0.45}" height="${r * 0.9}" fill="#f8fafc" stroke="${stroke}" stroke-width="0.035"/>`;
+        }
+        return `<rect x="${-r}" y="${-r * 0.85}" width="${r * 2}" height="${r * 1.7}" fill="${fill}" stroke="${stroke}" stroke-width="0.042"/>
+                <circle cx="0" cy="0" r="${r * 0.52}" fill="#f8fafc" stroke="${stroke}" stroke-width="0.038"/>`;
+      }
+      return "";
+    }
+
+    /* Live Placement Preview */
+    function drawPlacementPreview() {
+      const svg = document.getElementById("placement-svg");
+      const g = document.getElementById("geometry").value;
+      let layers = "";
+
+      if (g === "custom_csg") {
+        const parts = activeCSGParts();
+        document.getElementById("placement-readout").textContent = `Custom Composite (${parts.length} parts)`;
+        for (let i = 0; i < parts.length; i++) {
+          const p = parts[i];
+          const isCut = (i > 0 && p.op === "diff");
+          layers += `<g transform="translate(${p.cx} ${-p.cy})">${primitiveSvg(p.shape, p.radius, isCut)}</g>`;
+        }
+      } else {
+        const cx = parseFloat(document.getElementById("cx").value);
+        const cy = parseFloat(document.getElementById("cy").value);
+        const cz = parseFloat(document.getElementById("cz").value);
+        const r = parseFloat(document.getElementById("radius").value);
+        const ang = state.dim === 2 ? parseFloat(document.getElementById("angle").value) : 0;
+
+        document.getElementById("placement-readout").textContent = state.dim === 2
+          ? `Center (${cx.toFixed(2)}, ${cy.toFixed(2)}), Size ${r.toFixed(2)}`
+          : `Center (${cx.toFixed(2)}, ${cy.toFixed(2)}, ${cz.toFixed(2)}), Size ${r.toFixed(2)}`;
+
+        layers = `<g transform="translate(${cx} ${-cy}) rotate(${-ang})">${primitiveSvg(g, r, false)}</g>
+                  <circle cx="${cx}" cy="${-cy}" r="0.045" fill="#1d4ed8"/>`;
+      }
+
+      svg.innerHTML = `
+        <rect x="-1" y="-1" width="2" height="2" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.03"/>
+        <line x1="-1" y1="0" x2="1" y2="0" stroke="#e2e8f0" stroke-width="0.02"/>
+        <line x1="0" y1="-1" x2="0" y2="1" stroke="#e2e8f0" stroke-width="0.02"/>
+        ${layers}
+      `;
+    }
+
+    function syncPlacement() {
+      document.getElementById("val-cx").textContent = parseFloat(document.getElementById("cx").value).toFixed(2);
+      document.getElementById("val-cy").textContent = parseFloat(document.getElementById("cy").value).toFixed(2);
+      document.getElementById("val-cz").textContent = parseFloat(document.getElementById("cz").value).toFixed(2);
+      document.getElementById("val-radius").textContent = parseFloat(document.getElementById("radius").value).toFixed(2);
+      document.getElementById("val-angle").innerHTML = `${document.getElementById("angle").value}&deg;`;
+      drawPlacementPreview();
+    }
+
+    function resetPlacement() {
+      document.getElementById("cx").value = "0.00";
+      document.getElementById("cy").value = "0.00";
+      document.getElementById("cz").value = "0.00";
+      document.getElementById("radius").value = "0.50";
+      document.getElementById("angle").value = "0";
+      state.cutCoord = 0.0;
+      document.getElementById("cut-slider").value = "0.00";
+      document.getElementById("cut-val").textContent = "y = 0.00";
+      syncPlacement();
+    }
+
+    function populateSelect(el, items) {
+      el.innerHTML = items.map(([v, label]) => `<option value="${v}">${label}</option>`).join("");
+    }
+
+    function setDim(dim, autoRun = false) {
+      state.dim = dim;
+      document.getElementById("btn-2d").classList.toggle("active", dim === 2);
+      document.getElementById("btn-3d").classList.toggle("active", dim === 3);
+      populateSelect(document.getElementById("geometry"), dim === 2 ? GEOMS_2D : GEOMS_3D);
+      populateSelect(document.getElementById("element"), dim === 2 ? ELEMS_2D : ELEMS_3D);
+      document.getElementById("row-cz").style.display = dim === 3 ? "flex" : "none";
+      document.getElementById("row-angle").style.display = dim === 2 ? "flex" : "none";
+      const nxInput = document.getElementById("nx");
+      nxInput.value = dim === 2 ? 40 : 16;
+      nxInput.max = dim === 2 ? 160 : 32;
+      onGeometryChange();
+      resetPlacement();
+      if (autoRun) runSolve();
+    }
+
+    function setField(field) {
+      state.field = field;
+      document.querySelectorAll(".tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.field === field);
+      });
+      if (state.lastResult) renderPlots();
+    }
+
+    function showError(msg) {
+      const el = document.getElementById("error-banner");
+      el.textContent = msg;
+      el.style.display = msg ? "block" : "none";
+    }
+
+    /* Heat Flux & Streamlines */
+    function computeDerivedFields(dim, fields) {
+      const nx = fields.x.length, ny = fields.y.length, nz = dim === 3 ? fields.z.length : 1;
+      const T = fields.T_FEM, K = fields.Conductivity;
+      const total = nx * ny * nz;
+      const qx = new Float64Array(total), qy = new Float64Array(total), qz = new Float64Array(total);
+      const qmag = new Float64Array(total);
+      const idx = (i, j, k) => (k * ny + j) * nx + i;
+
+      for (let k = 0; k < nz; k++) {
+        const km = Math.max(0, k - 1), kp = Math.min(nz - 1, k + 1);
+        const dz = dim === 3 ? (fields.z[kp] - fields.z[km]) : 1.0;
+        for (let j = 0; j < ny; j++) {
+          const jm = Math.max(0, j - 1), jp = Math.min(ny - 1, j + 1);
+          const dy = fields.y[jp] - fields.y[jm];
+          for (let i = 0; i < nx; i++) {
+            const im = Math.max(0, i - 1), ip = Math.min(nx - 1, i + 1);
+            const dx = fields.x[ip] - fields.x[im];
+            const id = idx(i, j, k);
+            const dTdx = dx > 0 ? (T[idx(ip, j, k)] - T[idx(im, j, k)]) / dx : 0.0;
+            const dTdy = dy > 0 ? (T[idx(i, jp, k)] - T[idx(i, jm, k)]) / dy : 0.0;
+            const dTdz = (dim === 3 && dz > 0) ? (T[idx(i, j, kp)] - T[idx(i, j, km)]) / dz : 0.0;
+            const kv = K[id];
+            qx[id] = -kv * dTdx; qy[id] = -kv * dTdy; qz[id] = -kv * dTdz;
+            qmag[id] = Math.hypot(qx[id], qy[id], qz[id]);
+          }
+        }
+      }
+      return { qx, qy, qz, FluxMag: Array.from(qmag) };
+    }
+
+    function reshape2D(arr, nx, ny) {
+      const grid = [];
+      for (let j = 0; j < ny; j++) grid.push(arr.slice(j * nx, (j + 1) * nx));
+      return grid;
+    }
+
+    function extractSlice3D(arr, nx, ny, nz, axis, sliceIdx) {
+      const grid = [];
+      if (axis === "z") {
+        for (let j = 0; j < ny; j++) {
+          const row = [];
+          for (let i = 0; i < nx; i++) row.push(arr[(sliceIdx * ny + j) * nx + i]);
+          grid.push(row);
+        }
+      } else if (axis === "y") {
+        for (let k = 0; k < nz; k++) {
+          const row = [];
+          for (let i = 0; i < nx; i++) row.push(arr[(k * ny + sliceIdx) * nx + i]);
+          grid.push(row);
+        }
+      } else {
+        for (let k = 0; k < nz; k++) {
+          const row = [];
+          for (let j = 0; j < ny; j++) row.push(arr[(k * ny + j) * nx + sliceIdx]);
+          grid.push(row);
+        }
+      }
+      return grid;
+    }
+
+    function gridCrossesZero(grid2d) {
+      let hasNeg = false, hasPos = false;
+      for (const row of grid2d) {
+        for (const v of row) {
+          if (v <= 0) hasNeg = true;
+          if (v >= 0) hasPos = true;
+          if (hasNeg && hasPos) return true;
+        }
+      }
+      return false;
+    }
+
+    function buildStreamlineTraces(uCoords, vCoords, quGrid, qvGrid, isDarkMap) {
+      const nu = uCoords.length, nv = vCoords.length;
+      const uMin = uCoords[0], uMax = uCoords[nu - 1];
+      const vMin = vCoords[0], vMax = vCoords[nv - 1];
+      const du = (uMax - uMin) / (nu - 1), dv = (vMax - vMin) / (nv - 1);
+
+      let maxMag = 0, sumU = 0, sumV = 0, sumMag = 0;
+      for (let j = 0; j < nv; j++) {
+        for (let i = 0; i < nu; i++) {
+          const u = quGrid[j][i], v = qvGrid[j][i], m = Math.hypot(u, v);
+          if (m > maxMag) maxMag = m;
+          sumU += u; sumV += v; sumMag += m;
+        }
+      }
+      if (maxMag < 1e-12) return [];
+
+      function sampleNorm(u, v) {
+        if (u < uMin || u > uMax || v < vMin || v > vMax) return null;
+        const fi = Math.max(0, Math.min(nu - 1.0001, (u - uMin) / du));
+        const fj = Math.max(0, Math.min(nv - 1.0001, (v - vMin) / dv));
+        const i0 = Math.floor(fi), j0 = Math.floor(fj);
+        const tx = fi - i0, ty = fj - j0;
+        const qu = (1 - ty) * ((1 - tx) * quGrid[j0][i0] + tx * quGrid[j0][i0 + 1])
+                 + ty * ((1 - tx) * quGrid[j0 + 1][i0] + tx * quGrid[j0 + 1][i0 + 1]);
+        const qv = (1 - ty) * ((1 - tx) * qvGrid[j0][i0] + tx * qvGrid[j0][i0 + 1])
+                 + ty * ((1 - tx) * qvGrid[j0 + 1][i0] + tx * qvGrid[j0 + 1][i0 + 1]);
+        const m = Math.hypot(qu, qv);
+        return m < 1e-4 * maxMag ? null : [qu / m, qv / m];
+      }
+
+      const ds = 0.014 * Math.min(uMax - uMin, vMax - vMin);
+      const maxSteps = 260;
+
+      function traceOneDir(u0, v0, dir) {
+        const pts = [];
+        let u = u0, v = v0;
+        for (let step = 0; step < maxSteps; step++) {
+          const k1 = sampleNorm(u, v); if (!k1) break;
+          const k2 = sampleNorm(u + 0.5 * dir * ds * k1[0], v + 0.5 * dir * ds * k1[1]); if (!k2) break;
+          const k3 = sampleNorm(u + 0.5 * dir * ds * k2[0], v + 0.5 * dir * ds * k2[1]); if (!k3) break;
+          const k4 = sampleNorm(u + dir * ds * k3[0], v + dir * ds * k3[1]); if (!k4) break;
+          u += (dir * ds / 6.0) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+          v += (dir * ds / 6.0) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+          if (u < uMin || u > uMax || v < vMin || v > vMax) break;
+          pts.push([u, v]);
+        }
+        return pts;
+      }
+
+      const seeds = [];
+      const directional = Math.hypot(sumU, sumV) > 0.2 * sumMag;
+      if (directional) {
+        const nLines = 17, pad = 0.06;
+        if (Math.abs(sumU) >= Math.abs(sumV)) {
+          const uMid = 0.5 * (uMin + uMax);
+          for (let k = 0; k < nLines; k++) {
+            const t = pad + (1 - 2 * pad) * (k / (nLines - 1));
+            seeds.push([uMid, vMin + t * (vMax - vMin)]);
+          }
+        } else {
+          const vMid = 0.5 * (vMin + vMax);
+          for (let k = 0; k < nLines; k++) {
+            const t = pad + (1 - 2 * pad) * (k / (nLines - 1));
+            seeds.push([uMin + t * (uMax - uMin), vMid]);
+          }
+        }
+      } else {
+        // Radial heat flow (e.g. Heated Object in Fluid): seed a clean ring around the outer field
+        const nRing = 18;
+        const rSeed = 0.68 * Math.min(uMax - uMin, vMax - vMin) * 0.5;
+        const cu = 0.5 * (uMin + uMax), cv = 0.5 * (vMin + vMax);
+        for (let k = 0; k < nRing; k++) {
+          const a = (2 * Math.PI * k) / nRing;
+          seeds.push([cu + rSeed * Math.cos(a), cv + rSeed * Math.sin(a)]);
+        }
+      }
+
+      const lineX = [], lineY = [], arrowX = [], arrowY = [];
+      const arrowLen = 0.028 * Math.min(uMax - uMin, vMax - vMin);
+
+      for (const [su, sv] of seeds) {
+        const bwd = traceOneDir(su, sv, -1).reverse();
+        const fwd = traceOneDir(su, sv, +1);
+        const curve = [...bwd, [su, sv], ...fwd];
+        if (curve.length < 6) continue;
+        for (const [x, y] of curve) { lineX.push(x); lineY.push(y); }
+        lineX.push(null); lineY.push(null);
+
+        for (const frac of [0.32, 0.68]) {
+          const pIdx = Math.max(1, Math.min(curve.length - 2, Math.floor(curve.length * frac)));
+          const [px, py] = curve[pIdx], [nxp, nyp] = curve[pIdx + 1];
+          const dx = nxp - px, dy = nyp - py, l = Math.hypot(dx, dy);
+          if (l < 1e-12) continue;
+          const ux = dx / l, uy = dy / l, ang = 0.42, ca = Math.cos(ang), sa = Math.sin(ang);
+          arrowX.push(px - arrowLen * (ux * ca - uy * sa), px, px - arrowLen * (ux * ca + uy * sa), null);
+          arrowY.push(py - arrowLen * (ux * sa + uy * ca), py, py - arrowLen * (-ux * sa + uy * ca), null);
+        }
+      }
+
+      const strokeColor = isDarkMap ? "rgba(248, 250, 252, 0.78)" : "rgba(15, 23, 42, 0.68)";
+      const haloColor = isDarkMap ? "rgba(15, 23, 42, 0.30)" : "rgba(255, 255, 255, 0.36)";
+      return [
+        { type: "scatter", mode: "lines", x: lineX, y: lineY, line: { color: haloColor, width: 2.5 }, hoverinfo: "skip", showlegend: false },
+        { type: "scatter", mode: "lines", x: lineX, y: lineY, line: { color: strokeColor, width: 1.3 }, hoverinfo: "skip", showlegend: false },
+        { type: "scatter", mode: "lines", x: arrowX, y: arrowY, line: { color: strokeColor, width: 1.45 }, hoverinfo: "skip", showlegend: false }
+      ];
+    }
+
+    function buildQuiverTrace(uCoords, vCoords, quGrid, qvGrid) {
+      const nu = uCoords.length, nv = vCoords.length;
+      const strideU = Math.max(1, Math.floor(nu / 15)), strideV = Math.max(1, Math.floor(nv / 15));
+      let maxMag = 0;
+      for (let j = 1; j < nv - 1; j += strideV)
+        for (let i = 1; i < nu - 1; i += strideU)
+          maxMag = Math.max(maxMag, Math.hypot(quGrid[j][i], qvGrid[j][i]));
+      if (maxMag < 1e-12) return null;
+
+      const spanU = (uCoords[nu - 1] - uCoords[0]) / 16.0;
+      const xs = [], ys = [];
+      for (let j = Math.floor(strideV / 2) + 1; j < nv - 1; j += strideV) {
+        for (let i = Math.floor(strideU / 2) + 1; i < nu - 1; i += strideU) {
+          const u = quGrid[j][i], v = qvGrid[j][i], mag = Math.hypot(u, v);
+          if (mag < 0.03 * maxMag) continue;
+          const len = spanU * (0.35 + 0.65 * (mag / maxMag));
+          const ux = u / mag, uy = v / mag;
+          const x0 = uCoords[i] - 0.35 * len * ux, y0 = vCoords[j] - 0.35 * len * uy;
+          const x1 = x0 + len * ux, y1 = y0 + len * uy;
+          xs.push(x0, x1, null); ys.push(y0, y1, null);
+          const head = 0.28 * len, c = Math.cos(0.45), s = Math.sin(0.45);
+          xs.push(x1 - head * (ux * c - uy * s), x1, x1 - head * (ux * c + uy * s), null);
+          ys.push(y1 - head * (ux * s + uy * c), y1, y1 - head * (-ux * s + uy * c), null);
+        }
+      }
+      return {
+        type: "scatter", mode: "lines", x: xs, y: ys,
+        line: { color: "rgba(15, 23, 42, 0.72)", width: 1.25 },
+        hoverinfo: "skip", showlegend: false
+      };
+    }
+
+    function renderCenterlineProfile(uCoords, tempRow, exactRow, fluxRow, sdfRow, uLabel, sliceDesc) {
+      document.getElementById("profile-frame").style.display = "flex";
+      document.getElementById("profile-title").textContent = `Line Profile (${sliceDesc})`;
+
+      const mode = state.profileMode;
+      const traces = [];
+
+      if (mode === "temp" || mode === "both") {
+        traces.push({
+          type: "scatter", mode: "lines", name: "Simulated Temperature",
+          x: uCoords, y: tempRow,
+          fill: mode === "temp" ? "tozeroy" : "none",
+          fillcolor: "rgba(29, 78, 216, 0.07)",
+          line: { color: "#1d4ed8", width: 2.6, shape: "spline", smoothing: 0.45 },
+          hovertemplate: "Simulated T: %{y:.4f}<extra></extra>"
+        });
+        if (exactRow) {
+          traces.push({
+            type: "scatter", mode: "lines", name: "Exact Analytical Solution",
+            x: uCoords, y: exactRow,
+            line: { color: "#111827", width: 1.8, dash: "dash" },
+            hovertemplate: "Exact T: %{y:.4f}<extra></extra>"
+          });
+        }
+      }
+
+      if (mode === "flux" || mode === "both") {
+        traces.push({
+          type: "scatter", mode: "lines", name: "Heat Flow Speed |q|",
+          x: uCoords, y: fluxRow,
+          yaxis: mode === "both" ? "y2" : "y",
+          fill: mode === "flux" ? "tozeroy" : "none",
+          fillcolor: "rgba(220, 38, 38, 0.08)",
+          line: { color: "#dc2626", width: 2.2, dash: mode === "both" ? "dot" : "solid", shape: "spline", smoothing: 0.45 },
+          hovertemplate: "Heat Flow |q|: %{y:.4f}<extra></extra>"
+        });
+      }
+
+      const shapes = [], annotations = [];
+      let inBody = false, segStart = 0;
+      for (let i = 0; i < uCoords.length; i++) {
+        const inside = sdfRow[i] <= 0.0;
+        if (inside && !inBody) { inBody = true; segStart = uCoords[i]; }
+        else if (!inside && inBody) {
+          inBody = false;
+          const segEnd = uCoords[i - 1];
+          shapes.push({
+            type: "rect", xref: "x", yref: "paper", x0: segStart, x1: segEnd, y0: 0, y1: 1,
+            fillcolor: "rgba(15, 23, 42, 0.05)",
+            line: { color: "rgba(15, 23, 42, 0.25)", width: 1, dash: "dot" }
+          });
+          annotations.push({
+            x: 0.5 * (segStart + segEnd), y: 0.95, xref: "x", yref: "paper",
+            text: "Inside Object", showarrow: false,
+            font: { family: FONT_FAMILY, size: 10.5, color: "#334155", weight: 600 }
+          });
+        }
+      }
+
+      const layout = {
+        font: { family: FONT_FAMILY, size: 11.5, color: "#334155" },
+        margin: { t: 28, r: mode === "both" ? 72 : 28, b: 48, l: 66 },
+        paper_bgcolor: "#ffffff",
+        plot_bgcolor: "#ffffff",
+        hovermode: "x unified",
+        shapes,
+        annotations,
+        legend: { orientation: "h", x: 0, y: 1.15, font: { size: 11.5 } },
+        xaxis: { title: { text: uLabel, standoff: 10 }, gridcolor: "#eef2f6", linecolor: "#cbd5e1", mirror: true },
+        yaxis: {
+          title: { text: mode === "flux" ? "Heat Flow Speed |q|" : "Temperature T" },
+          gridcolor: "#eef2f6", linecolor: "#cbd5e1"
+        }
+      };
+      if (mode === "both") {
+        layout.yaxis2 = {
+          title: { text: "Heat Flow |q|", font: { color: "#dc2626" } },
+          overlaying: "y", side: "right", showgrid: false, linecolor: "#cbd5e1"
+        };
+      }
+
+      Plotly.react("plot-profile", traces, layout, { responsive: true, displaylogo: false });
+    }
+
+    function updateSliceRange() {
+      if (!state.lastResult || state.lastResult.summary.dim !== 3) return;
+      const len = state.lastResult.fields[state.sliceAxis].length;
+      const slider = document.getElementById("slice-idx");
+      slider.max = len - 1;
+      slider.value = Math.floor(len / 2);
+    }
+
+    function getActiveScalarArray(fieldKey) {
+      return fieldKey === "FluxMag" ? state.derived.FluxMag : state.lastResult.fields[fieldKey];
+    }
+
+    function fieldDisplayName(fieldKey) {
+      const map = {
+        T_FEM: "Temperature",
+        FluxMag: "Heat Flow Speed |q|",
+        Conductivity: "Conductivity (k)",
+        Phase: "Object Mask",
+        AbsError: "Difference |Sim - Exact|"
+      };
+      return map[fieldKey] || fieldKey;
+    }
+
+    function renderPlots(sliceOnly = false) {
+      const res = state.lastResult;
+      if (!res) return;
+
+      const { summary, fields } = res;
+      const stage = document.getElementById("plot-stage");
+      const priFrame = document.getElementById("plot-primary-frame");
+      const secFrame = document.getElementById("plot-secondary-frame");
+      const cmpSwitch = document.getElementById("compare-switch");
+      const sliceBar = document.getElementById("slice-bar");
+      const sliceNavRow = document.getElementById("slice-nav-row");
+      const cutNav = document.getElementById("cutline-nav");
+
+      const fieldKey = (state.field === "AbsError" && !fields.has_exact) ? "T_FEM" : state.field;
+      const scalarArr = getActiveScalarArray(fieldKey);
+      const cmap = document.getElementById("colormap").value;
+      const revScale = (cmap === "RdBu");
+      const isDarkMap = (cmap === "Inferno" || cmap === "Viridis");
+      const showStream = document.getElementById("show-streamlines").checked;
+      const showIso = document.getElementById("show-isotherms").checked;
+      const showVec = document.getElementById("show-vectors").checked;
+      const showBnd = document.getElementById("show-boundary").checked;
+
+      const axisStyle = {
+        gridcolor: "#edf1f6",
+        zerolinecolor: "#d5dde8",
+        linecolor: "#b6c2d2",
+        mirror: true,
+        tickfont: { family: FONT_FAMILY, size: 11 }
+      };
+      const isoColor = isDarkMap ? "rgba(255, 255, 255, 0.38)" : "rgba(15, 23, 42, 0.26)";
+
+      const emptyPlaceholder = document.querySelector("#plot-primary .empty-msg");
+      if (emptyPlaceholder) emptyPlaceholder.remove();
+
+      if (lastRenderedDim !== null && lastRenderedDim !== summary.dim) {
+        Plotly.purge("plot-primary");
+        Plotly.purge("plot-secondary");
+        Plotly.purge("plot-profile");
+      }
+      lastRenderedDim = summary.dim;
+
+      if (summary.dim === 2) {
+        sliceBar.style.display = "none";
+        priFrame.style.display = "flex";
+        cutNav.style.display = "inline-flex";
+
+        const nx = fields.x.length, ny = fields.y.length;
+        const zField = reshape2D(scalarArr, nx, ny);
+        const zSdf = reshape2D(fields.SDF, nx, ny);
+        const zTemp = reshape2D(fields.T_FEM, nx, ny);
+        const qu = reshape2D(Array.from(state.derived.qx), nx, ny);
+        const qv = reshape2D(Array.from(state.derived.qy), nx, ny);
+
+        let zMin = Infinity, zMax = -Infinity;
+        for (const v of scalarArr) { if (v < zMin) zMin = v; if (v > zMax) zMax = v; }
+        if (fields.has_exact && fieldKey === "T_FEM") {
+          for (const v of fields.T_Exact) { if (v < zMin) zMin = v; if (v > zMax) zMax = v; }
+        }
+
+        // Find active profile cut row jCut
+        let jCut = 0, bestDy = Infinity;
+        for (let j = 0; j < ny; j++) {
+          const d = Math.abs(fields.y[j] - state.cutCoord);
+          if (d < bestDy) { bestDy = d; jCut = j; }
+        }
+        const yCutActual = fields.y[jCut];
+
+        const traces = [
+          {
+            type: "contour",
+            x: fields.x, y: fields.y, z: zField,
+            zmin: zMin, zmax: zMax,
+            colorscale: cmap, reversescale: revScale,
+            ncontours: 36,
+            contours: { coloring: "heatmap", showlines: false },
+            colorbar: {
+              title: { text: fieldDisplayName(fieldKey), side: "right", font: { family: FONT_FAMILY, size: 11 } },
+              thickness: 13, len: 0.88, outlinecolor: "#d5dde8", outlinewidth: 1
+            }
+          }
+        ];
+
+        if (showIso) {
+          traces.push({
+            type: "contour", x: fields.x, y: fields.y, z: zTemp,
+            ncontours: 18, contours: { coloring: "none", showlabels: false },
+            line: { color: isoColor, width: 0.95, smoothing: 1.0 },
+            showscale: false, hoverinfo: "skip"
+          });
+        }
+        if (showStream) traces.push(...buildStreamlineTraces(fields.x, fields.y, qu, qv, isDarkMap));
+        if (showVec) {
+          const qt = buildQuiverTrace(fields.x, fields.y, qu, qv);
+          if (qt) traces.push(qt);
+        }
+        if (showBnd && gridCrossesZero(zSdf)) {
+          traces.push(
+            { type: "contour", x: fields.x, y: fields.y, z: zSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: "rgba(255,255,255,0.92)", width: 4.4, smoothing: 1.0 }, showscale: false, hoverinfo: "skip" },
+            { type: "contour", x: fields.x, y: fields.y, z: zSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: "#0f172a", width: 2.1, smoothing: 1.0 }, showscale: false, hoverinfo: "skip" }
+          );
+        }
+
+        // Subtle profile cut-line guide on the 2D contour plot
+        traces.push({
+          type: "scatter", mode: "lines",
+          x: [fields.x[0], fields.x[nx - 1]],
+          y: [yCutActual, yCutActual],
+          line: { color: "rgba(29, 78, 216, 0.55)", width: 1.4, dash: "dashdot" },
+          hoverinfo: "skip", showlegend: false
+        });
+
+        document.getElementById("primary-title").textContent =
+          `Simulated ${fieldDisplayName(fieldKey)} (${summary.element})`;
+        Plotly.react("plot-primary", traces, {
+          autosize: true,
+          font: { family: FONT_FAMILY, size: 11.5, color: "#334155" },
+          margin: { t: 16, r: 74, b: 48, l: 56 },
+          paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
+          xaxis: { title: "x", range: [-1, 1], constrain: "domain", ...axisStyle },
+          yaxis: { title: "y", range: [-1, 1], scaleanchor: "x", scaleratio: 1, constrain: "domain", ...axisStyle }
+        }, { responsive: true, displaylogo: false });
+
+        const zFlux = reshape2D(state.derived.FluxMag, nx, ny);
+        const exactRow = fields.has_exact ? reshape2D(fields.T_Exact, nx, ny)[jCut] : null;
+        renderCenterlineProfile(
+          fields.x, zTemp[jCut], exactRow, zFlux[jCut], zSdf[jCut],
+          "x", `Horizontal Cut at y = ${yCutActual.toFixed(2)}`
+        );
+
+        // Right 2D Panel: Exact Solution / Object Cutaway / Difference Map
+        stage.classList.add("split");
+        secFrame.style.display = "flex";
+        cmpSwitch.style.display = "inline-flex";
+
+        const hasExact = fields.has_exact && fieldKey === "T_FEM";
+        document.getElementById("cmp-exact").style.display = hasExact ? "inline-block" : "none";
+        document.getElementById("cmp-error").style.display = hasExact ? "inline-block" : "none";
+        document.getElementById("cmp-cutaway").style.display = "inline-block";
+
+        let activeCmp = hasExact ? state.compareMode : "cutaway";
+        document.getElementById("cmp-exact").classList.toggle("active", activeCmp === "exact");
+        document.getElementById("cmp-cutaway").classList.toggle("active", activeCmp === "cutaway");
+        document.getElementById("cmp-error").classList.toggle("active", activeCmp === "error");
+
+        const secTraces = [];
+        if (activeCmp === "exact" && hasExact) {
+          document.getElementById("secondary-title").textContent = "Exact Analytical Solution";
+          const zExact = reshape2D(fields.T_Exact, nx, ny);
+          secTraces.push({
+            type: "contour", x: fields.x, y: fields.y, z: zExact,
+            zmin: zMin, zmax: zMax, colorscale: cmap, reversescale: revScale,
+            ncontours: 36, contours: { coloring: "heatmap", showlines: false },
+            colorbar: {
+              title: { text: "Exact T", side: "right", font: { family: FONT_FAMILY, size: 11 } },
+              thickness: 13, len: 0.88, outlinecolor: "#d5dde8", outlinewidth: 1
+            }
+          });
+          if (showIso) {
+            secTraces.push({
+              type: "contour", x: fields.x, y: fields.y, z: zExact,
+              ncontours: 18, contours: { coloring: "none", showlabels: false },
+              line: { color: isoColor, width: 0.95, smoothing: 1.0 },
+              showscale: false, hoverinfo: "skip"
+            });
+          }
+        } else if (activeCmp === "error" && hasExact) {
+          document.getElementById("secondary-title").textContent = "Difference Map |Simulated - Exact|";
+          secTraces.push({
+            type: "contour", x: fields.x, y: fields.y, z: reshape2D(fields.AbsError, nx, ny),
+            colorscale: "Inferno", contours: { coloring: "heatmap", showlines: false },
+            colorbar: {
+              title: { text: "|Sim - Exact|", side: "right", font: { family: FONT_FAMILY, size: 11 } },
+              thickness: 13, len: 0.88, outlinecolor: "#d5dde8", outlinewidth: 1
+            }
+          });
+        } else {
+          // 2D Object Cutaway: muted surrounding fluid + full-color isolated solid interior
+          document.getElementById("secondary-title").textContent = "2D Object Cutaway (Solid Interior Focus)";
+          const zObjOnly = zField.map((row, j) =>
+            row.map((val, i) => (zSdf[j][i] <= 0.01 ? val : null))
+          );
+          secTraces.push(
+            {
+              type: "contour", x: fields.x, y: fields.y, z: zField,
+              zmin: zMin, zmax: zMax,
+              colorscale: [[0, "#f1f5f9"], [1, "#cbd5e1"]],
+              opacity: 0.55,
+              ncontours: 18,
+              contours: { coloring: "heatmap", showlines: true },
+              line: { color: "rgba(100, 116, 139, 0.28)", width: 0.8 },
+              showscale: false, hoverinfo: "skip"
+            },
+            {
+              type: "contour", x: fields.x, y: fields.y, z: zObjOnly,
+              zmin: zMin, zmax: zMax,
+              colorscale: cmap, reversescale: revScale,
+              ncontours: 28,
+              contours: { coloring: "heatmap", showlines: false },
+              colorbar: {
+                title: { text: `Object ${fieldDisplayName(fieldKey)}`, side: "right", font: { family: FONT_FAMILY, size: 11 } },
+                thickness: 13, len: 0.88, outlinecolor: "#d5dde8", outlinewidth: 1
+              }
+            }
+          );
+          if (showIso) {
+            const zObjIso = zTemp.map((row, j) =>
+              row.map((val, i) => (zSdf[j][i] <= 0.01 ? val : null))
+            );
+            secTraces.push({
+              type: "contour", x: fields.x, y: fields.y, z: zObjIso,
+              ncontours: 16, contours: { coloring: "none", showlabels: false },
+              line: { color: "rgba(15, 23, 42, 0.38)", width: 1.0, smoothing: 1.0 },
+              showscale: false, hoverinfo: "skip"
+            });
+          }
+        }
+
+        if (showBnd && gridCrossesZero(zSdf)) {
+          const haloCol = activeCmp === "error" ? "rgba(15,23,42,0.55)" : "rgba(255,255,255,0.95)";
+          const lineCol = activeCmp === "error" ? "#38bdf8" : "#0f172a";
+          secTraces.push(
+            { type: "contour", x: fields.x, y: fields.y, z: zSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: haloCol, width: 4.4, smoothing: 1.0 }, showscale: false, hoverinfo: "skip" },
+            { type: "contour", x: fields.x, y: fields.y, z: zSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: lineCol, width: 2.2, smoothing: 1.0 }, showscale: false, hoverinfo: "skip" }
+          );
+        }
+
+        Plotly.react("plot-secondary", secTraces, {
+          autosize: true,
+          font: { family: FONT_FAMILY, size: 11.5, color: "#334155" },
+          margin: { t: 16, r: 74, b: 48, l: 56 },
+          paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
+          xaxis: { title: "x", range: [-1, 1], constrain: "domain", ...axisStyle },
+          yaxis: { title: "y", range: [-1, 1], scaleanchor: "x", scaleratio: 1, constrain: "domain", ...axisStyle }
+        }, { responsive: true, displaylogo: false });
+
+        resizeAllPlots();
+      } else {
+        /* 3D Mode: Overall Centered 3D Volume OR 3D + Cross-Section Split */
+        sliceBar.style.display = "flex";
+        cmpSwitch.style.display = "none";
+        cutNav.style.display = "none";
+
+        const isSplit = (state.layout3d === "split");
+        sliceNavRow.style.display = isSplit ? "flex" : "none";
+        priFrame.style.display = isSplit ? "flex" : "none";
+        secFrame.style.display = "flex";
+        stage.classList.toggle("split", isSplit);
+
+        const nx = fields.x.length, ny = fields.y.length, nz = fields.z.length;
+        const axis = state.sliceAxis;
+        const sIdx = parseInt(document.getElementById("slice-idx").value, 10);
+        const coordVal = fields[axis][sIdx];
+        document.getElementById("slice-coord").textContent = `${axis} = ${coordVal.toFixed(2)}`;
+
+        const sliceField = extractSlice3D(scalarArr, nx, ny, nz, axis, sIdx);
+        const sliceTemp = extractSlice3D(fields.T_FEM, nx, ny, nz, axis, sIdx);
+        const sliceSdf = extractSlice3D(fields.SDF, nx, ny, nz, axis, sIdx);
+        const uAxis = axis === "x" ? fields.y : fields.x;
+        const vAxis = axis === "z" ? fields.y : fields.z;
+        const uLabel = axis === "x" ? "y" : "x";
+        const vLabel = axis === "z" ? "y" : "z";
+
+        if (isSplit) {
+          const quSrc = axis === "x" ? state.derived.qy : state.derived.qx;
+          const qvSrc = axis === "z" ? state.derived.qy : state.derived.qz;
+          const quSlice = extractSlice3D(quSrc, nx, ny, nz, axis, sIdx);
+          const qvSlice = extractSlice3D(qvSrc, nx, ny, nz, axis, sIdx);
+
+          const sliceTraces = [
+            {
+              type: "contour", x: uAxis, y: vAxis, z: sliceField,
+              colorscale: cmap, reversescale: revScale, ncontours: 32,
+              contours: { coloring: "heatmap", showlines: false },
+              colorbar: {
+                title: { text: fieldDisplayName(fieldKey), side: "right", font: { family: FONT_FAMILY, size: 11 } },
+                thickness: 13, len: 0.88, outlinecolor: "#d5dde8", outlinewidth: 1
+              }
+            }
+          ];
+          if (showIso) {
+            sliceTraces.push({
+              type: "contour", x: uAxis, y: vAxis, z: sliceTemp,
+              ncontours: 16, contours: { coloring: "none", showlabels: false },
+              line: { color: isoColor, width: 0.95, smoothing: 1.0 },
+              showscale: false, hoverinfo: "skip"
+            });
+          }
+          if (showStream) sliceTraces.push(...buildStreamlineTraces(uAxis, vAxis, quSlice, qvSlice, isDarkMap));
+          if (showVec) {
+            const qt = buildQuiverTrace(uAxis, vAxis, quSlice, qvSlice);
+            if (qt) sliceTraces.push(qt);
+          }
+          if (showBnd && gridCrossesZero(sliceSdf)) {
+            sliceTraces.push(
+              { type: "contour", x: uAxis, y: vAxis, z: sliceSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: "rgba(255,255,255,0.92)", width: 4.2, smoothing: 1.0 }, showscale: false, hoverinfo: "skip" },
+              { type: "contour", x: uAxis, y: vAxis, z: sliceSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: "#0f172a", width: 2.0, smoothing: 1.0 }, showscale: false, hoverinfo: "skip" }
+            );
+          }
+
+          document.getElementById("primary-title").textContent =
+            `Cross-Section (${uLabel}${vLabel} at ${axis} = ${coordVal.toFixed(2)})`;
+          Plotly.react("plot-primary", sliceTraces, {
+            autosize: true,
+            font: { family: FONT_FAMILY, size: 11.5, color: "#334155" },
+            margin: { t: 16, r: 74, b: 48, l: 56 },
+            paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
+            xaxis: { title: uLabel, range: [-1, 1], constrain: "domain", ...axisStyle },
+            yaxis: { title: vLabel, range: [-1, 1], scaleanchor: "x", scaleratio: 1, constrain: "domain", ...axisStyle }
+          }, { responsive: true, displaylogo: false });
+        }
+
+        // Render Centerline Profile along the active 3D slice midpoint
+        const vMidIdx = Math.floor(vAxis.length / 2);
+        const sliceFlux = extractSlice3D(state.derived.FluxMag, nx, ny, nz, axis, sIdx);
+        const sliceExact = fields.has_exact ? extractSlice3D(fields.T_Exact, nx, ny, nz, axis, sIdx)[vMidIdx] : null;
+        renderCenterlineProfile(
+          uAxis, sliceTemp[vMidIdx], sliceExact, sliceFlux[vMidIdx], sliceSdf[vMidIdx],
+          uLabel, `3D Line at ${axis} = ${coordVal.toFixed(2)}, ${vLabel} = ${vAxis[vMidIdx].toFixed(2)}`
+        );
+
+        if (sliceOnly) return;
+
+        const mode3d = document.getElementById("mode-3d").value;
+        const clip3d = document.getElementById("clip-3d").checked;
+        const traces3d = [];
+
+        if (mode3d === "orthoslices") {
+          const ixMid = Math.floor(nx / 2), iyMid = Math.floor(ny / 2), izMid = Math.floor(nz / 2);
+          traces3d.push({
+            type: "surface",
+            x: fields.x, y: fields.y, z: fields.y.map(() => fields.x.map(() => fields.z[izMid])),
+            surfacecolor: extractSlice3D(scalarArr, nx, ny, nz, "z", izMid),
+            colorscale: cmap, reversescale: revScale, opacity: 0.92,
+            colorbar: { thickness: 12, len: 0.85, title: { text: fieldDisplayName(fieldKey), side: "right", font: { family: FONT_FAMILY, size: 11 } } }
+          });
+          traces3d.push({
+            type: "surface",
+            x: fields.z.map(() => fields.x.slice()),
+            y: fields.z.map(() => fields.x.map(() => fields.y[iyMid])),
+            z: fields.z.map(zv => fields.x.map(() => zv)),
+            surfacecolor: extractSlice3D(scalarArr, nx, ny, nz, "y", iyMid),
+            colorscale: cmap, reversescale: revScale, opacity: 0.92, showscale: false
+          });
+          traces3d.push({
+            type: "surface",
+            x: fields.z.map(() => fields.y.map(() => fields.x[ixMid])),
+            y: fields.z.map(() => fields.y.slice()),
+            z: fields.z.map(zv => fields.y.map(() => zv)),
+            surfacecolor: extractSlice3D(scalarArr, nx, ny, nz, "x", ixMid),
+            colorscale: cmap, reversescale: revScale, opacity: 0.92, showscale: false
+          });
+        } else {
+          const jStart = clip3d ? Math.floor(ny / 2) : 0;
+          const X = [], Y = [], Z = [], V = [], S = [];
+          for (let k = 0; k < nz; k++) {
+            for (let j = jStart; j < ny; j++) {
+              for (let i = 0; i < nx; i++) {
+                const id = (k * ny + j) * nx + i;
+                X.push(fields.x[i]); Y.push(fields.y[j]); Z.push(fields.z[k]);
+                V.push(scalarArr[id]); S.push(fields.SDF[id]);
+              }
+            }
+          }
+
+          if (mode3d === "volume") {
+            traces3d.push({
+              type: "volume", x: X, y: Y, z: Z, value: V,
+              opacity: clip3d ? 0.34 : 0.22,
+              surface: { count: 16, fill: 0.92 },
+              colorscale: cmap, reversescale: revScale,
+              caps: { x: { show: true }, y: { show: true }, z: { show: true } },
+              colorbar: { thickness: 12, len: 0.85, title: { text: fieldDisplayName(fieldKey), side: "right", font: { family: FONT_FAMILY, size: 11 } } },
+              lighting: { ambient: 0.72, diffuse: 0.65, specular: 0.25 }
+            });
+          } else {
+            traces3d.push({
+              type: "isosurface", x: X, y: Y, z: Z, value: V,
+              surface: { count: 7, fill: 0.95 }, opacity: 0.50,
+              colorscale: cmap, reversescale: revScale,
+              caps: { x: { show: true }, y: { show: true }, z: { show: true } },
+              colorbar: { thickness: 12, len: 0.85, title: { text: fieldDisplayName(fieldKey), side: "right", font: { family: FONT_FAMILY, size: 11 } } },
+              lighting: { ambient: 0.68, diffuse: 0.75, specular: 0.35 }
+            });
+          }
+
+          if (showBnd) {
+            traces3d.push({
+              type: "isosurface", x: X, y: Y, z: Z, value: S,
+              isomin: -1e-4, isomax: 1e-4,
+              surface: { count: 1, fill: 1.0 }, opacity: 0.82,
+              colorscale: [[0, "#1e293b"], [1, "#1e293b"]],
+              showscale: false,
+              caps: { x: { show: false }, y: { show: false }, z: { show: false } },
+              lighting: { ambient: 0.55, diffuse: 0.85, specular: 0.5 }
+            });
+          }
+        }
+
+        document.getElementById("secondary-title").textContent =
+          `Overall 3D ${mode3d === "volume" ? "Filled Volume" : mode3d === "isoshells" ? "Thermal Shells" : "Intersecting Slices"}${clip3d && mode3d !== "orthoslices" ? " (Cutaway)" : ""}`;
+
+        // Lock all 3 axes to [-1, 1] with manual 1:1:1 aspect and centered camera
+        const axis3d = (title) => ({
+          title,
+          autorange: false,
+          range: [-1, 1],
+          gridcolor: "#d5dde8",
+          backgroundcolor: "#f8fafc",
+          showbackground: true,
+          zerolinecolor: "#94a3b8"
+        });
+
+        Plotly.react("plot-secondary", traces3d, {
+          autosize: true,
+          font: { family: FONT_FAMILY, size: 11, color: "#334155" },
+          margin: { t: 12, r: 12, b: 12, l: 12 },
+          paper_bgcolor: "#ffffff",
+          scene: {
+            aspectmode: "manual",
+            aspectratio: { x: 1, y: 1, z: 1 },
+            bgcolor: "#ffffff",
+            camera: {
+              center: { x: 0, y: 0, z: 0 },
+              eye: { x: 1.65, y: -1.65, z: 1.25 }
+            },
+            xaxis: axis3d("x"),
+            yaxis: axis3d("y"),
+            zaxis: axis3d("z")
+          }
+        }, { responsive: true, displaylogo: false });
+
+        resizeAllPlots();
+      }
+    }
+
+    let useBrowserEngine = false;
+
+    function triggerBlobDownload(text, filename, mime) {
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function downloadOutput(kind) {
+      if (!state.lastResult) return;
+      if (!useBrowserEngine && !state.lastResult.meshExport) {
+        window.location.href = `/api/download/${kind}`;
+        return;
+      }
+      if (kind === "csv") {
+        const csv = window.PoissonBrowserEngine.generateCSVText(state.lastResult);
+        triggerBlobDownload(csv, "poisson_solver_result.csv", "text/csv;charset=utf-8");
+      } else {
+        const vtk = window.PoissonBrowserEngine.generateVTKText(state.lastResult);
+        triggerBlobDownload(vtk, "poisson_solver_result.vtk", "application/octet-stream");
+      }
+    }
+
+    async function runSolve() {
+      const btn = document.getElementById("run-btn");
+      btn.disabled = true;
+      btn.textContent = "Solving...";
+      showError("");
+
+      const geomVal = document.getElementById("geometry").value;
+      const payload = {
+        dim: state.dim,
+        geometry: geomVal,
+        csg_parts: geomVal === "custom_csg" ? activeCSGParts() : [],
+        cx: parseFloat(document.getElementById("cx").value),
+        cy: parseFloat(document.getElementById("cy").value),
+        cz: parseFloat(document.getElementById("cz").value),
+        radius: parseFloat(document.getElementById("radius").value),
+        angle: parseFloat(document.getElementById("angle").value),
+        element: document.getElementById("element").value,
+        nx: parseInt(document.getElementById("nx").value, 10),
+        k1: parseFloat(document.getElementById("k1").value),
+        k2: parseFloat(document.getElementById("k2").value),
+        bc: document.getElementById("bc").value,
+        t_body: parseFloat(document.getElementById("t-body").value),
+        t_fluid: parseFloat(document.getElementById("t-fluid").value),
+        source: parseFloat(document.getElementById("source").value),
+        interface: document.getElementById("interface").value,
+        blending: document.getElementById("blending").value,
+        solver: document.getElementById("solver").value,
+        precond: document.getElementById("precond").value
+      };
+
+      try {
+        let data = null;
+        if (!useBrowserEngine) {
+          try {
+            const resp = await fetch("/api/solve", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+            const body = await resp.json();
+            if (!resp.ok) throw new Error(body.error || "Local C++ backend unavailable.");
+            data = body;
+          } catch (_) {
+            // Automatic fallback to browser-native FEM engine (GitHub Pages or blocked .exe)
+            useBrowserEngine = true;
+          }
+        }
+        if (!data) {
+          // Yield one frame so the button shows "Solving..." before synchronous compute
+          await new Promise(r => setTimeout(r, 15));
+          data = window.PoissonBrowserEngine.solve(payload);
+        }
+
+        state.lastResult = data;
+        state.derived = computeDerivedFields(data.summary.dim, data.fields);
+
+        const s = data.summary;
+        let tMin = Infinity, tMax = -Infinity;
+        for (const v of data.fields.T_FEM) {
+          if (v < tMin) tMin = v;
+          if (v > tMax) tMax = v;
+        }
+
+        document.getElementById("m-dofs").textContent = s.num_dofs.toLocaleString();
+        document.getElementById("m-elems").textContent = s.num_elements.toLocaleString();
+        document.getElementById("m-iters").textContent = s.iterations;
+        document.getElementById("m-time").textContent = `${s.solve_time_ms.toFixed(1)} ms`;
+        document.getElementById("m-range").textContent = `T \u2208 [${tMin.toFixed(2)}, ${tMax.toFixed(2)}]`;
+        document.getElementById("m-err").textContent =
+          s.relative_l2_error !== null ? `${(s.relative_l2_error * 100).toFixed(3)}%` : "N/A";
+        document.getElementById("tab-err").style.display = data.fields.has_exact ? "inline-block" : "none";
+
+        updateSliceRange();
+        renderPlots();
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run Simulation";
+      }
+    }
+
+    async function checkStatus() {
+      try {
+        const resp = await fetch("/api/status");
+        if (!resp.ok) {
+          useBrowserEngine = true;
+        } else {
+          const st = await resp.json();
+          if (!st.binary_found) useBrowserEngine = true;
+        }
+      } catch (_) {
+        useBrowserEngine = true;
+      }
+      runSolve();
+    }
+
+    setDim(2, false);
+    syncTempControls();
+    checkStatus();
+  </script>
+</body>
+</html>

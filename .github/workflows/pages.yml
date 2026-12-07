@@ -1,0 +1,65 @@
+name: Build, Test & Deploy GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-test-cpp:
+    name: C++17 Build & Verification Suite (2D & 3D)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build library, CLI, example, and tests
+        run: cmake --build build --parallel
+
+      - name: Run 2D & 3D verification test suite
+        run: ctest --test-dir build --output-on-failure
+
+  deploy-pages:
+    name: Deploy Poisson Solver Web Workbench
+    if: github.event_name != 'pull_request'
+    needs: build-and-test-cpp
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Stage static GitHub Pages site
+        run: |
+          mkdir -p _site
+          cp gui/static/index.html _site/index.html
+          cp gui/static/fem_engine.js _site/fem_engine.js
+          touch _site/.nojekyll
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

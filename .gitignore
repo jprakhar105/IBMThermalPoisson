@@ -1,0 +1,42 @@
+# Build directories
+build/
+cmake-build-*/
+out/
+
+# Compiled binaries and objects
+*.exe
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+ibm_thermal_cli
+ibm_thermal_tests
+custom_csg_example
+
+# Simulation outputs
+*.csv
+*.vtk
+*.vtu
+*.png
+
+# LaTeX build artifacts (keep compiled PDF for GitHub)
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Python cache
+__pycache__/
+*.py[cod]
+.venv/
+
+# IDE & OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
