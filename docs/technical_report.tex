@@ -1,8 +1,8 @@
 % =============================================================================
 % File: docs/technical_report.tex
-% Title: Poisson Solver: A Modular 2D and 3D Immersed Boundary Finite Element
-%        Library for Heterogeneous Steady-State Heat Conduction
-% Compile: pdflatex technical_report.tex (run twice for Table of Contents)
+% Title: Poisson Solver: A 2D and 3D Immersed Boundary Finite Element Library
+%        for Steady-State Heat Conduction
+% Output: Compiled to technical_report.pdf (hosted on GitHub Pages & Releases)
 % =============================================================================
 
 \documentclass[11pt,a4paper]{article}
@@ -14,7 +14,7 @@
 \usepackage[margin=1in]{geometry}
 \usepackage{microtype}
 \usepackage{setspace}
-\setstretch{1.12}
+\setstretch{1.14}
 
 % Mathematics
 \usepackage{amsmath,amssymb,amsthm,mathtools}
@@ -33,17 +33,17 @@
 \usetikzlibrary{arrows.meta,positioning}
 \usepackage{listings}
 
-% Hyperlinks (load last)
+% Hyperlinks
 \usepackage[
   colorlinks=true,
   linkcolor=accentblue,
   citecolor=accentblue,
   urlcolor=accentblue,
-  pdftitle={Poisson Solver: 2D and 3D Immersed Boundary Thermal FEM},
-  pdfauthor={IBMThermalPoisson Project}
+  pdftitle={Poisson Solver: Technical Report},
+  pdfauthor={IBMThermalPoisson}
 ]{hyperref}
 
-% Color Palette
+% Colors
 \definecolor{accentblue}{HTML}{1D4ED8}
 \definecolor{slateink}{HTML}{1E293B}
 \definecolor{mutedgray}{HTML}{64748B}
@@ -53,16 +53,16 @@
 \definecolor{cmtcolor}{HTML}{64748B}
 \definecolor{strcolor}{HTML}{0F766E}
 
-% Section Heading Style
+% Section Headings
 \titleformat{\section}{\large\bfseries\color{slateink}}{\thesection}{0.8em}{}[\vspace{2pt}\color{codeborder}\titlerule]
 \titleformat{\subsection}{\normalsize\bfseries\color{slateink}}{\thesubsection}{0.7em}{}
 \titleformat{\subsubsection}{\small\bfseries\color{slateink}}{\thesubsubsection}{0.6em}{}
 
-% Page Header & Footer
+% Header & Footer
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\small\color{mutedgray}Poisson Solver (IBMThermalPoisson)}
-\fancyhead[R]{\small\color{mutedgray}Technical Report \& Mathematical Formulation}
+\fancyhead[R]{\small\color{mutedgray}Technical Report \& User Guide}
 \fancyfoot[C]{\small\color{mutedgray}\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 
@@ -98,12 +98,11 @@
 % =============================================================================
 \begin{document}
 
-% Title Block
 \begin{center}
-  {\LARGE\bfseries\color{slateink} Poisson Solver: A Modular 2D and 3D Immersed Boundary\\[4pt]
-  Finite Element Library for Heterogeneous Heat Conduction}\\[14pt]
-  {\normalsize\color{mutedgray} Complete Mathematical Formulation, Numerical Verification, and Software Documentation}\\[8pt]
-  {\small\color{mutedgray} Repository: \texttt{IBMThermalPoisson} \quad|\quad Standard: C++17 + Python 3 Local Web Workbench \quad|\quad Version 2.0}
+  {\LARGE\bfseries\color{slateink} Poisson Solver: A 2D and 3D Immersed Boundary\\[4pt]
+  Finite Element Library for Steady-State Heat Conduction}\\[14pt]
+  {\normalsize\color{mutedgray} Mathematical Derivations, Solver Design, Verification, and Documentation}\\[8pt]
+  {\small\color{mutedgray} Repository: \href{https://github.com/jprakhar105/IBMThermalPoisson}{\texttt{github.com/jprakhar105/IBMThermalPoisson}} \quad|\quad Live Web App: \href{https://jprakhar105.github.io/IBMThermalPoisson/}{\texttt{jprakhar105.github.io/IBMThermalPoisson}}}
 \end{center}
 
 \vspace{6pt}
@@ -112,74 +111,74 @@
 
 \begin{abstract}
 \noindent
-This technical report presents the mathematical formulation, finite element discretization, sparse linear algebra, analytical verification, and modular software architecture of \textbf{Poisson Solver} (\texttt{IBMThermalPoisson}), a self-contained C++17 library, command-line solver, and interactive local Web workbench for steady-state heterogeneous heat conduction in two and three dimensions. By coupling the Galerkin Finite Element Method (FEM) with the Immersed Boundary Method (IBM), arbitrary solid inclusions and Constructive Solid Geometry (CSG) composites are embedded implicitly via exact Euclidean Signed Distance Fields (SDFs) on structured Cartesian meshes, completely eliminating body-fitted mesh generation. The solver unifies seven isoparametric Lagrange element families (\texttt{Q1}, \texttt{Q2}, \texttt{P1}, \texttt{P2} in 2D; \texttt{H1}, \texttt{H2}, \texttt{T1} in 3D), four interface regularization models, arithmetic (Voigt) and harmonic (Reuss) conductivity blending, Dirichlet/Neumann/Robin and IBM penalty boundary conditions, and matrix-free SSOR-preconditioned Conjugate Gradient (PCG) and Jacobi-BiCGSTAB solvers operating on sorted Compressed Sparse Row (CSR) matrices. Accuracy is verified against exact analytical 2D circular and 3D spherical inclusion benchmarks and manufactured sinusoidal Poisson solutions across an automated verification suite.
+This report walks through the physics, numerical methods, verification benchmarks, and software design behind \textbf{Poisson Solver} (\texttt{IBMThermalPoisson}). The project solves steady-state heat conduction in two and three dimensions across regions made of more than one material, such as a solid body resting inside a surrounding fluid or matrix. Rather than building a specialized body-fitted mesh for each new shape, the code embeds shapes implicitly onto a regular background grid using Signed Distance Fields (SDFs). Built in clean C++17 and paired with an interactive browser workbench, the library supports seven finite element types (\texttt{Q1}, \texttt{Q2}, \texttt{P1}, \texttt{P2} in 2D; \texttt{H1}, \texttt{H2}, \texttt{T1} in 3D), smooth and sharp boundary treatments, arithmetic and harmonic conductivity blending, flexible boundary and body-temperature controls, and fast sparse linear solvers with matrix-free SSOR smoothing. All numerical components are checked against exact analytical solutions in both 2D and 3D through a 475-assertion test suite.
 \end{abstract}
 
 \tableofcontents
 \newpage
 
 % =============================================================================
-\section{Physical Model and Governing Equations}
+\section{Physical Problem and Governing Equations}
 % =============================================================================
 
-\subsection{Steady-State Heterogeneous Thermal Poisson Equation}
-Consider steady-state conductive heat transfer in a bounded $d$-dimensional composite domain $\Omega \subset \R^d$ ($d \in \{2, 3\}$) partitioned into an immersed solid region $\Omega_1 \subset \Omega$ with thermal conductivity $k_1 > 0$ and a surrounding matrix or stationary fluid $\Omega_2 = \Omega \setminus \overline{\Omega}_1$ with thermal conductivity $k_2 > 0$. By Fourier's law of heat conduction, the conductive heat flux vector $\mathbf{q}(\mathbf{x})$ is proportional to the negative temperature gradient:
+\subsection{Steady-State Heat Conduction in Multi-Material Domains}
+Consider a bounded region $\Omega \subset \R^d$ ($d \in \{2, 3\}$) containing an immersed solid object $\Omega_1 \subset \Omega$ with thermal conductivity $k_1 > 0$, surrounded by a background fluid or medium $\Omega_2 = \Omega \setminus \overline{\Omega}_1$ with conductivity $k_2 > 0$. By Fourier's law, heat flows down the temperature gradient at a rate proportional to local conductivity:
 \begin{equation}
   \mathbf{q}(\mathbf{x}) = -k(\mathbf{x})\,\grad T(\mathbf{x}).
   \label{eq:fourier}
 \end{equation}
-Applying steady-state conservation of thermal energy ($\grad \cdot \mathbf{q} = f$) yields the heterogeneous elliptic \textbf{Thermal Poisson Equation}:
+At thermal equilibrium, the net heat leaving any small volume balances the internal heat generated inside it ($\grad \cdot \mathbf{q} = f$). Substituting Eq.~\eqref{eq:fourier} gives the heterogeneous \textbf{Thermal Poisson Equation}:
 \begin{equation}
   -\grad \cdot \bigl(k(\mathbf{x})\,\grad T(\mathbf{x})\bigr) = f(\mathbf{x}) \qquad \text{in } \Omega,
   \label{eq:strong_pde}
 \end{equation}
-where $T(\mathbf{x})$ denotes temperature and $f(\mathbf{x})$ denotes volumetric internal heat generation. Across the internal immersed boundary $\Gamma_I = \partial \Omega_1$, physical continuity of temperature and normal heat flux requires
+where $T(\mathbf{x})$ is temperature and $f(\mathbf{x})$ is volumetric heat generation. Where the solid meets the surrounding medium along $\Gamma_I = \partial \Omega_1$, both temperature and the heat flux crossing the boundary must remain continuous:
 \begin{equation}
-  \jump{T}_{\Gamma_I} = 0, \qquad \jump{k\,\frac{\partial T}{\partial n}}_{\Gamma_I} = 0,
+  \jump{T}_{\Gamma_I} = 0, \qquad \jump{k\,\frac{\partial T}{\partial n}}_{\Gamma_I} = 0.
   \label{eq:interface_jump}
 \end{equation}
-where $\jump{\cdot}_{\Gamma_I}$ denotes the jump across $\Gamma_I$ and $\mathbf{n}$ is the unit outward normal.
+Here $\jump{\cdot}_{\Gamma_I}$ denotes the jump across the interface and $\mathbf{n}$ is the unit outward normal.
 
-\subsection{Outer Boundary Conditions and IBM Body-Temperature Penalty}
-The outer boundary $\partial \Omega$ of the rectangular (2D) or hexahedral (3D) background domain is partitioned into three mutually disjoint subsets $\partial \Omega = \Gamma_D \cup \Gamma_N \cup \Gamma_R$:
+\subsection{Outer Wall Conditions and Fixed-Temperature Objects}
+Each wall of the outer rectangular (2D) or box-shaped (3D) domain can carry one of three boundary conditions, partitioning $\partial \Omega = \Gamma_D \cup \Gamma_N \cup \Gamma_R$:
 \begin{align}
-  T(\mathbf{x}) &= g_D(\mathbf{x}) && \text{on } \Gamma_D \quad \text{(Dirichlet: prescribed wall temperature)}, \label{eq:bc_dirichlet} \\
-  -k(\mathbf{x})\,\frac{\partial T}{\partial n} &= q_n(\mathbf{x}) && \text{on } \Gamma_N \quad \text{(Neumann: prescribed outward heat flux; } q_n = 0 \text{ adiabatic)}, \label{eq:bc_neumann} \\
-  -k(\mathbf{x})\,\frac{\partial T}{\partial n} &= h\bigl(T(\mathbf{x}) - T_\infty(\mathbf{x})\bigr) && \text{on } \Gamma_R \quad \text{(Robin: Newton convective cooling, } h > 0\text{)}. \label{eq:bc_robin}
+  T(\mathbf{x}) &= g_D(\mathbf{x}) && \text{on } \Gamma_D \quad \text{(Dirichlet: fixed wall temperature)}, \label{eq:bc_dirichlet} \\
+  -k(\mathbf{x})\,\frac{\partial T}{\partial n} &= q_n(\mathbf{x}) && \text{on } \Gamma_N \quad \text{(Neumann: fixed outward heat flux; } q_n = 0 \text{ insulated)}, \label{eq:bc_neumann} \\
+  -k(\mathbf{x})\,\frac{\partial T}{\partial n} &= h\bigl(T(\mathbf{x}) - T_\infty(\mathbf{x})\bigr) && \text{on } \Gamma_R \quad \text{(Robin: convective cooling into ambient fluid, } h > 0\text{)}. \label{eq:bc_robin}
 \end{align}
 
-In addition to passive conducting or insulating inclusions governed solely by $(k_1, k_2)$, the library supports \textbf{fixed-temperature immersed bodies} (such as a heated solid at $T_{\text{body}}$ radiating into a cooler fluid at $T_{\text{fluid}}$) via an Immersed Boundary Dirichlet penalty term:
+Sometimes the solid object itself acts as a heater or heat sink held at a known temperature $T_{\text{body}}$. To model that without changing the mesh, the solver adds an Immersed Boundary penalty term inside the object:
 \begin{equation}
-  -\grad \cdot \bigl(k(\mathbf{x})\,\grad T(\mathbf{x})\bigr) + \gamma\,\phi(\mathbf{x})\bigl(T(\mathbf{x}) - T_{\text{body}}\bigr) = f(\mathbf{x}) \qquad \text{in } \Omega,
+  -\grad \cdot \bigl(k(\mathbf{x})\,\grad T(\mathbf{x})\bigr) + \gamma\,\phi(\mathbf{x})\bigl(T(\mathbf{x}) - T_{\text{body}}\bigr) = f(\mathbf{x}) \qquad \text{in } \Omega.
   \label{eq:ibm_penalty}
 \end{equation}
-where $\phi(\mathbf{x}) \in [0, 1]$ is the phase indicator ($\phi = 1$ inside $\Omega_1$, $\phi = 0$ in $\Omega_2$) and $\gamma = 10^4 \max(k_1, k_2) / h^2 > 0$ is a mesh-scaled penalty parameter.
+In this equation, $\phi(\mathbf{x}) \in [0, 1]$ is the phase mask ($1$ inside the object, $0$ outside), and $\gamma = 10^4 \max(k_1, k_2) / h^2 > 0$ scales with the grid spacing $h$ so the object temperature stays tightly pinned to $T_{\text{body}}$ while the surrounding fluid responds smoothly.
 
 % =============================================================================
-\section{Variational Formulation and Mathematical Properties}
+\section{Weak Formulation and Accuracy Measurement}
 % =============================================================================
 
-\subsection{Derivation of the Weak Form}
-Let $V = \{v \in H^1(\Omega) : v|_{\Gamma_D} = 0\}$ denote the space of admissible test functions vanishing on the Dirichlet boundary, and $V_g = \{T \in H^1(\Omega) : T|_{\Gamma_D} = g_D\}$. Multiplying Eq.~\eqref{eq:ibm_penalty} by any $v \in V$, integrating over $\Omega$, and applying Green's first identity yields:
+\subsection{Deriving the Finite Element Weak Form}
+Finite elements work with an integral version of the PDE that lowers the derivative order on $T$ and naturally incorporates flux conditions. Let $V = \{v \in H^1(\Omega) : v|_{\Gamma_D} = 0\}$ be the space of test functions that vanish on fixed-temperature walls, and let $V_g = \{T \in H^1(\Omega) : T|_{\Gamma_D} = g_D\}$. Multiplying Eq.~\eqref{eq:ibm_penalty} by $v \in V$, integrating over $\Omega$, and integrating the diffusion term by parts (Green's first identity) produces:
 \begin{equation}
   \int_\Omega k(\mathbf{x})\,\grad v \cdot \grad T \, d\Omega
   - \int_{\partial\Omega} v\,k(\mathbf{x})\frac{\partial T}{\partial n}\,d\Gamma
   + \int_\Omega \gamma\,\phi(\mathbf{x})\,v\,T\,d\Omega
   = \int_\Omega v\bigl(f + \gamma\,\phi(\mathbf{x})\,T_{\text{body}}\bigr)\,d\Omega.
 \end{equation}
-Using $v|_{\Gamma_D} = 0$ and substituting Eqs.~\eqref{eq:bc_neumann}--\eqref{eq:bc_robin} on $\Gamma_N$ and $\Gamma_R$, the boundary integral transforms into natural contributions:
+Because $v = 0$ on $\Gamma_D$, the boundary integral survives only on $\Gamma_N$ and $\Gamma_R$. Plugging in Eqs.~\eqref{eq:bc_neumann} and \eqref{eq:bc_robin} gives:
 \begin{equation}
   -\int_{\partial\Omega} v\,k\frac{\partial T}{\partial n}\,d\Gamma
   = \int_{\Gamma_N} v\,q_n\,d\Gamma
   + \int_{\Gamma_R} h\,v\,T\,d\Gamma
   - \int_{\Gamma_R} h\,v\,T_\infty\,d\Gamma.
 \end{equation}
-Collecting bilinear and linear terms produces the canonical variational problem: \emph{Find $T \in V_g$ such that}
+Grouping terms that depend on the unknown temperature $T$ on the left and known loads on the right yields the weak problem: \emph{find $T \in V_g$ such that}
 \begin{equation}
   a(v, T) = \ell(v) \qquad \forall v \in V,
   \label{eq:weak_form}
 \end{equation}
-where
+with
 \begin{align}
   a(v, T) &= \int_\Omega k(\mathbf{x})\,\grad v \cdot \grad T \, d\Omega
            + \int_\Omega \gamma\,\phi(\mathbf{x})\,v\,T \, d\Omega
@@ -189,93 +188,93 @@ where
            + \int_{\Gamma_R} h\,v\,T_\infty(\mathbf{x}) \, d\Gamma. \label{eq:linear_functional}
 \end{align}
 
-\begin{proposition}[Well-Posedness and Matrix Symmetry]
-Assume $0 < k_{\min} \le k(\mathbf{x}) \le k_{\max} < \infty$, $h > 0$, $\gamma \ge 0$, and $|\Gamma_D| + |\Gamma_R| > 0$. Then the bilinear form $a(\cdot, \cdot)$ in Eq.~\eqref{eq:bilinear_form} is symmetric, continuous, and coercive on $V$. By the Lax--Milgram theorem, Eq.~\eqref{eq:weak_form} admits a unique weak solution $T \in V_g$. Furthermore, any conforming Galerkin discretization yields a \textbf{Symmetric Positive Definite (SPD)} global stiffness matrix $\mathbf{K}$.
+\begin{proposition}[Uniqueness and Matrix Symmetry]
+When $0 < k_{\min} \le k(\mathbf{x}) \le k_{\max} < \infty$, $h > 0$, $\gamma \ge 0$, and at least part of the outer wall has a Dirichlet or Robin condition, the bilinear form $a(\cdot, \cdot)$ is symmetric, bounded, and coercive on $V$. By the Lax-Milgram theorem, Eq.~\eqref{eq:weak_form} has a single unique solution, and its finite element stiffness matrix $\mathbf{K}$ is always Symmetric Positive Definite (SPD).
 \end{proposition}
 
-\subsection{Continuous $L^2(\Omega)$ Error Quantification}
-To quantify accuracy against exact analytical solutions without boundary-node weighting bias on coarse 3D meshes (where more than $50\%$ of nodes on an $8^3$ grid lie on exact Dirichlet faces), the solver computes the continuous Gauss-integrated relative $L^2(\Omega)$ error norm:
+\subsection{Continuous $L^2(\Omega)$ Error Norm}
+Comparing a numerical solution only at grid nodes can be misleading on coarse 3D meshes. On an $8^3$ grid, for instance, more than half of all nodes sit right on the exact outer boundary, which artificially pulls a plain nodal average error downward. To avoid that bias, the solver evaluates the true continuous relative $L^2(\Omega)$ error using numerical quadrature over every element:
 \begin{equation}
   e_{L^2} = \frac{\norm{T_h - T_{\text{exact}}}_{L^2(\Omega)}}{\norm{T_{\text{exact}}}_{L^2(\Omega)}}
           = \sqrt{\frac{\sum_{e} \sum_{q=1}^{n_q} \bigl(T_h(\mathbf{x}_q) - T_{\text{exact}}(\mathbf{x}_q)\bigr)^2 \, |\det \mathbf{J}_q|\, w_q}
-                       {\sum_{e} \sum_{q=1}^{n_q} \bigl(T_{\text{exact}}(\mathbf{x}_q)\bigr)^2 \, |\det \mathbf{J}_q|\, w_q}},
+                       {\sum_{e} \sum_{q=1}^{n_q} \bigl(T_{\text{exact}}(\mathbf{x}_q)\bigr)^2 \, |\det \mathbf{J}_q|\, w_q}}.
   \label{eq:l2_error}
 \end{equation}
-alongside the discrete maximum pointwise error $e_\infty = \max_i |T_h(\mathbf{x}_i) - T_{\text{exact}}(\mathbf{x}_i)|$.
+It also reports the worst-case nodal mismatch $e_\infty = \max_i |T_h(\mathbf{x}_i) - T_{\text{exact}}(\mathbf{x}_i)|$.
 
 % =============================================================================
-\section{Implicit Geometry: Signed Distance Fields and CSG}
+\section{Representing Shapes with Signed Distance Fields and CSG}
 % =============================================================================
 
-\subsection{Signed Distance Functions and the Eikonal Property}
-An immersed body $\Omega_1 \subset \R^d$ is defined implicitly by its Signed Distance Function (SDF):
+\subsection{Why Signed Distance Fields Matter}
+Rather than storing boundary curves explicitly, every immersed shape is defined by its Signed Distance Function (SDF):
 \begin{equation}
   d(\mathbf{x}) = \begin{cases}
-    -\operatorname{dist}(\mathbf{x}, \Gamma_I), & \mathbf{x} \in \Omega_1 \text{ (interior)}, \\
-    0, & \mathbf{x} \in \Gamma_I \text{ (immersed boundary)}, \\
-    +\operatorname{dist}(\mathbf{x}, \Gamma_I), & \mathbf{x} \in \Omega_2 \text{ (exterior)}.
+    -\operatorname{dist}(\mathbf{x}, \Gamma_I), & \mathbf{x} \in \Omega_1 \text{ (inside the object)}, \\
+    0, & \mathbf{x} \in \Gamma_I \text{ (on the boundary)}, \\
+    +\operatorname{dist}(\mathbf{x}, \Gamma_I), & \mathbf{x} \in \Omega_2 \text{ (outside in the fluid)}.
   \end{cases}
 \end{equation}
-Exact Euclidean SDFs satisfy the Eikonal equation $|\grad d(\mathbf{x})| = 1$ almost everywhere. This property is essential in diffuse-interface IBM: an algebraic level set such as $(x/a)^2 + (y/b)^2 - 1$ has non-unit gradient norm along high-aspect-ratio shapes, distorting the physical thickness of the regularization layer.
+A true Euclidean SDF satisfies $|\grad d(\mathbf{x})| = 1$ almost everywhere. That matters whenever the solver blends material properties across a thin layer of width $2\varepsilon$: if $d$ were a rough algebraic formula instead of a true distance, the transition layer would stretch wide in some places and pinch thin in others.
 
-\subsection{Built-in 2D and 3D Analytic Primitives}
-Table~\ref{tab:sdfs} summarizes the analytic SDF primitives implemented in \texttt{geometry.hpp} and \texttt{geometry3d.hpp}.
+\subsection{Built-in 2D and 3D Shapes}
+Table~\ref{tab:sdfs} lists all analytic primitives available in \texttt{geometry.hpp} and \texttt{geometry3d.hpp}.
 
 \begin{table}[htbp]
   \centering
-  \caption{Built-in 2D and 3D Signed Distance Field (SDF) geometry primitives.}
+  \caption{Built-in 2D and 3D Signed Distance Field primitives.}
   \label{tab:sdfs}
   \renewcommand{\arraystretch}{1.22}
   \begin{tabular}{@{}lll@{}}
     \toprule
-    \textbf{Dim} & \textbf{Class / Factory} & \textbf{Signed Distance Formulation $d(\mathbf{p})$ (local frame $\mathbf{p} = \mathbf{R}^T(\mathbf{x}-\mathbf{c})$)} \\
+    \textbf{Dim} & \textbf{Class / Factory} & \textbf{Signed Distance $d(\mathbf{p})$ in Local Coordinates $\mathbf{p} = \mathbf{R}^T(\mathbf{x}-\mathbf{c})$} \\
     \midrule
     2D & \texttt{CircleGeometry} & $\|\mathbf{p}\|_2 - R$ \\
-    2D & \texttt{EllipseGeometry} & Exact Newton--Raphson projection onto $(x/a)^2 + (y/b)^2 = 1$ \\
+    2D & \texttt{EllipseGeometry} & Exact closest-point projection onto $(x/a)^2 + (y/b)^2 = 1$ \\
     2D & \texttt{RectangleGeometry} & $\|\max(|\mathbf{p}|-\mathbf{h}, 0)\|_2 + \min(\max(q_x, q_y), 0)$, $\mathbf{q} = |\mathbf{p}|-\mathbf{h}$ \\
-    2D & \texttt{RoundedRectangleGeometry} & Box SDF with shrunk half-extents $\mathbf{h}-r$, minus fillet $r$ \\
+    2D & \texttt{RoundedRectangleGeometry} & Box SDF with shrunk half-sizes $\mathbf{h}-r$, minus corner radius $r$ \\
     2D & \texttt{AnnulusGeometry} & $\max(\|\mathbf{p}\|_2 - R_{\text{out}},\, R_{\text{in}} - \|\mathbf{p}\|_2)$ \\
-    2D & \texttt{PolygonGeometry} / \texttt{Star} & Exact minimum segment distance + Jordan ray-crossing parity \\
+    2D & \texttt{PolygonGeometry} / \texttt{Star} & Exact edge-segment distance with ray-crossing inside test \\
     \midrule
     3D & \texttt{SphereGeometry3D} & $\|\mathbf{p}\|_2 - R$ \\
     3D & \texttt{BoxGeometry3D} & $\|\max(|\mathbf{p}|-\mathbf{h}, 0)\|_2 + \min(\max(q_x, q_y, q_z), 0)$ \\
     3D & \texttt{CylinderGeometry3D} & $\|\max(d_r, 0), \max(d_z, 0)\|_2 + \min(\max(d_r, d_z), 0)$ \\
-    3D & \texttt{EllipsoidGeometry3D} & Gradient-normalized $k_0(k_0 - 1)/k_1$, $k_0 = \|\mathbf{p}/\mathbf{r}\|$, $k_1 = \|\mathbf{p}/\mathbf{r}^2\|$ \\
+    3D & \texttt{EllipsoidGeometry3D} & Gradient-corrected $k_0(k_0 - 1)/k_1$, $k_0 = \|\mathbf{p}/\mathbf{r}\|$, $k_1 = \|\mathbf{p}/\mathbf{r}^2\|$ \\
     3D & \texttt{TorusGeometry3D} & $\sqrt{(\sqrt{p_x^2 + p_y^2} - R_{\text{maj}})^2 + p_z^2} - r_{\text{min}}$ \\
     3D & \texttt{HollowSphereGeometry3D} & $\max(\|\mathbf{p}\|_2 - R_{\text{out}},\, R_{\text{in}} - \|\mathbf{p}\|_2)$ \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\begin{remark}[Exact 2D Ellipse Closest-Point Projection]
-For a point $(p_x, p_y)$ reflected into the first quadrant ($p_x, p_y \ge 0$, $a \ge b$), the closest point $(a\cos t, b\sin t)$ on the ellipse satisfies the stationarity condition
+\begin{remark}[Handling the Interior of an Ellipse]
+Reflecting a query point $(p_x, p_y)$ into the first quadrant ($p_x, p_y \ge 0$, $a \ge b$), the nearest point $(a\cos t, b\sin t)$ on the ellipse satisfies
 \begin{equation}
   F(t) = (a^2 - b^2)\cos t \sin t - a p_x \sin t + b p_y \cos t = 0.
 \end{equation}
-On the major-axis segment inside the ellipse evolute ($p_y = 0$ and $a p_x < a^2 - b^2$, including the center $(0, 0)$), $t = 0$ is a local maximum of distance. The implementation evaluates the exact closed-form interior solution $\cos t = a p_x / (a^2 - b^2)$, $\sin t = \sqrt{1 - \cos^2 t}$ on this segment and applies damped Newton--Raphson iteration everywhere else, converging to machine precision ($10^{-14}$) in under 10 iterations.
+Along the major axis inside the ellipse evolute ($p_y = 0$ and $a p_x < a^2 - b^2$, which includes the center $(0, 0)$), $t = 0$ is actually a local maximum of distance rather than the minimum. The code handles this segment with its exact closed-form answer $\cos t = a p_x / (a^2 - b^2)$, $\sin t = \sqrt{1 - \cos^2 t}$, and runs Newton-Raphson iteration everywhere else to reach $10^{-14}$ accuracy in under 10 steps.
 \end{remark}
 
-\subsection{Constructive Solid Geometry (CSG)}
-Arbitrary multi-body and perforated geometries are constructed via algebraic set operations on SDFs in both 2D and 3D:
+\subsection{Combining Shapes with CSG}
+Complex shapes such as perforated heat sinks or multi-part assemblies are built by combining SDFs with Constructive Solid Geometry (CSG):
 \begin{align}
-  d_{A \cup B}(\mathbf{x}) &= \min\bigl(d_A(\mathbf{x}),\, d_B(\mathbf{x})\bigr) \quad \text{(or } C^1\text{-smooth union } \operatorname{smin}_k(d_A, d_B)\text{)}, \\
+  d_{A \cup B}(\mathbf{x}) &= \min\bigl(d_A(\mathbf{x}),\, d_B(\mathbf{x})\bigr) \quad \text{(or smooth blend } \operatorname{smin}_k(d_A, d_B)\text{)}, \\
   d_{A \cap B}(\mathbf{x}) &= \max\bigl(d_A(\mathbf{x}),\, d_B(\mathbf{x})\bigr), \\
-  d_{A \setminus B}(\mathbf{x}) &= \max\bigl(d_A(\mathbf{x}),\, -d_B(\mathbf{x})\bigr),
+  d_{A \setminus B}(\mathbf{x}) &= \max\bigl(d_A(\mathbf{x}),\, -d_B(\mathbf{x})\bigr).
 \end{align}
-where the polynomial smooth minimum with fillet parameter $k_s > 0$ is
+When a rounded fillet is desired where two shapes meet, the smooth union uses the polynomial blend
 \begin{equation}
   \operatorname{smin}_{k_s}(a, b) = \min(a, b) - \frac{1}{4} h_s^2 k_s, \qquad h_s = \frac{\max(k_s - |a - b|, 0)}{k_s}.
 \end{equation}
-Rigid translations and rotations (\texttt{TransformedGeometry}) are Euclidean isometries and preserve exact SDF distances. Users may also supply arbitrary SDF callables (\texttt{CustomGeometry} / \texttt{CustomGeometry3D}) or pass semicolon-delimited recipes via \texttt{--csg-spec} or the interactive Web GUI composer.
+Rigid translations and rotations (\texttt{TransformedGeometry}) leave distances unchanged. Users can also supply their own custom SDF function in C++, pass a composite recipe through \texttt{--csg-spec}, or assemble parts interactively in the web workbench.
 
 % =============================================================================
-\section{Immersed Boundary Regularization and Material Blending}
+\section{Boundary Smoothing and Conductivity Mixing}
 % =============================================================================
 
-\subsection{Phase Indicator Models}
-Given a signed distance $d(\mathbf{x})$ and diffuse interface half-width $\varepsilon = \alpha h$ (where $h$ is the characteristic background mesh spacing), the phase indicator $\phi(\mathbf{x}) \in [0, 1]$ ($\phi = 1$ in $\Omega_1$, $\phi = 0$ in $\Omega_2$) supports four models:
+\subsection{Phase Transition Models}
+To turn signed distance $d(\mathbf{x})$ into a material mask $\phi(\mathbf{x}) \in [0, 1]$ across a transition half-width $\varepsilon = \alpha h$, the solver provides four options:
 \begin{enumerate}[leftmargin=1.8em]
-  \item \textbf{Diffuse Cosine Heaviside (\texttt{DiffuseCosine}, $C^1$-smooth)}:
+  \item \textbf{Smooth Cosine (\texttt{DiffuseCosine}, $C^1$-smooth)}:
   \begin{equation}
     \phi(d) = \begin{cases}
       1, & d \le -\varepsilon, \\
@@ -283,34 +282,34 @@ Given a signed distance $d(\mathbf{x})$ and diffuse interface half-width $\varep
       0, & d \ge \varepsilon.
     \end{cases}
   \end{equation}
-  Evaluated at mesh nodes and interpolated to Gauss points via $\phi(\boldsymbol{\xi}) = \sum_a N_a(\boldsymbol{\xi})\phi_a$.
-  \item \textbf{Diffuse Hyperbolic Tangent (\texttt{DiffuseTanh}, $C^\infty$-smooth)}:
+  Values are assigned at mesh nodes and interpolated inside each element using its shape functions.
+  \item \textbf{Smooth Hyperbolic Tangent (\texttt{DiffuseTanh}, $C^\infty$-smooth)}:
   \begin{equation}
     \phi(d) = \frac{1}{2}\!\left(1 - \tanh\!\left(\frac{2d}{\varepsilon}\right)\right).
   \end{equation}
-  \item \textbf{Sharp Quadrature-Point Sampling (\texttt{SharpGaussPoint})}: Evaluates the exact step $\phi(\mathbf{x}_q) = \mathbf{1}_{d(\mathbf{x}_q) < 0}$ directly at each mapped physical Gauss point $\mathbf{x}_q$, eliminating nodal smearing.
-  \item \textbf{Sharp Element-Wise (\texttt{SharpElementWise})}: Assigns piecewise-constant conductivity per element based on the signed distance at the element centroid.
+  \item \textbf{Sharp Quadrature Sampling (\texttt{SharpGaussPoint})}: Tests $d(\mathbf{x}_q) < 0$ directly at each integration point inside a cut element, avoiding nodal smearing.
+  \item \textbf{Sharp Cell-by-Cell (\texttt{SharpElementWise})}: Evaluates $d$ once at each element centroid and assigns constant conductivity across the entire element.
 \end{enumerate}
 
-\subsection{Effective Conductivity Blending Rules}
-Inside cut elements where $0 < \phi < 1$, effective thermal conductivity $k_{\text{eff}}(\phi)$ is computed via either the Voigt (parallel thermal circuit) or Reuss (series thermal circuit) bound:
+\subsection{Arithmetic vs. Harmonic Conductivity Mixing}
+Where $0 < \phi < 1$, effective conductivity is computed with either a linear or an inverse mixture:
 \begin{align}
-  k_{\text{arith}}(\phi) &= \phi k_1 + (1 - \phi) k_2 && \text{(Arithmetic / Voigt bound)}, \\
-  k_{\text{harm}}(\phi)  &= \left(\frac{\phi}{k_1} + \frac{1 - \phi}{k_2}\right)^{-1} && \text{(Harmonic / Reuss bound)}.
+  k_{\text{arith}}(\phi) &= \phi k_1 + (1 - \phi) k_2 && \text{(Arithmetic / parallel heat path)}, \\
+  k_{\text{harm}}(\phi)  &= \left(\frac{\phi}{k_1} + \frac{1 - \phi}{k_2}\right)^{-1} && \text{(Harmonic / series heat path)}.
 \end{align}
-For heat flux tangential to an interface, arithmetic averaging is exact; for heat flux normal to high-contrast interfaces ($k_2/k_1 \gg 1$ or $k_1/k_2 \gg 1$), harmonic averaging preserves equivalent series thermal resistance and reduces interfacial flux overshoot.
+Think of two thermal resistors: arithmetic averaging is exact when heat travels parallel to an interface, while harmonic averaging captures series thermal resistance when heat crosses straight through a sharp material jump.
 
 % =============================================================================
-\section{Unified 2D and 3D Finite Element Discretization}
+\section{2D and 3D Finite Element Discretization}
 % =============================================================================
 
-\subsection{Isoparametric Element Formulation}
-Each finite element $K_e$ is mapped from a reference element $\hat{K}$ via the isoparametric transformation
+\subsection{Isoparametric Elements and Quadrature}
+Every element $K_e$ maps from a standard reference cell $\hat{K}$ using the same Lagrange basis functions $\{N_a\}_{a=1}^{n_e}$ for both geometry and temperature:
 \begin{equation}
   \mathbf{x}(\boldsymbol{\xi}) = \sum_{a=1}^{n_e} N_a(\boldsymbol{\xi})\,\mathbf{x}_a, \qquad
-  T_h(\boldsymbol{\xi}) = \sum_{a=1}^{n_e} N_a(\boldsymbol{\xi})\,T_a,
+  T_h(\boldsymbol{\xi}) = \sum_{a=1}^{n_e} N_a(\boldsymbol{\xi})\,T_a.
 \end{equation}
-where $\{N_a\}_{a=1}^{n_e}$ are Lagrange shape functions satisfying the Kronecker delta property $N_a(\boldsymbol{\xi}_b) = \delta_{ab}$ and partition of unity $\sum_a N_a \equiv 1$. With Jacobian matrix $J_{ij} = \partial x_j / \partial \xi_i$, physical gradients follow from the chain rule $\grad_{\mathbf{x}} N_a = \mathbf{J}^{-1}\grad_{\boldsymbol{\xi}} N_a$, giving local stiffness and load contributions:
+Using the Jacobian matrix $J_{ij} = \partial x_j / \partial \xi_i$, physical gradients follow from $\grad_{\mathbf{x}} N_a = \mathbf{J}^{-1}\grad_{\boldsymbol{\xi}} N_a$. Integrating over each element with quadrature points $(\mathbf{x}_q, w_q)$ gives:
 \begin{align}
   K^e_{ij} &= \sum_{q=1}^{n_q} \Bigl(k_{\text{eff}}(\mathbf{x}_q)\,\grad_{\mathbf{x}} N_i(\mathbf{x}_q) \cdot \grad_{\mathbf{x}} N_j(\mathbf{x}_q) + \gamma\phi(\mathbf{x}_q)\,N_i(\mathbf{x}_q)N_j(\mathbf{x}_q)\Bigr) |\det \mathbf{J}_q|\, w_q, \\
   F^e_i &= \sum_{q=1}^{n_q} N_i(\mathbf{x}_q)\,\bigl(f(\mathbf{x}_q) + \gamma\phi(\mathbf{x}_q)\,T_{\text{body}}\bigr)\,|\det \mathbf{J}_q|\, w_q.
@@ -318,71 +317,71 @@ where $\{N_a\}_{a=1}^{n_e}$ are Lagrange shape functions satisfying the Kronecke
 
 \begin{table}[htbp]
   \centering
-  \caption{Unified 2D and 3D finite element families, quadrature rules, and VTK export types.}
+  \caption{Supported 2D and 3D finite element types, default integration rules, and VTK IDs.}
   \label{tab:elements}
   \renewcommand{\arraystretch}{1.22}
   \begin{tabular}{@{}llllcc@{}}
     \toprule
-    \textbf{Type} & \textbf{Description} & \textbf{Nodes ($n_e$)} & \textbf{Default Quadrature} & \textbf{Order ($p$)} & \textbf{VTK Cell ID} \\
+    \textbf{Type} & \textbf{Element Family} & \textbf{Nodes ($n_e$)} & \textbf{Default Quadrature} & \textbf{Order ($p$)} & \textbf{VTK Cell ID} \\
     \midrule
-    \texttt{Q1} & Bilinear quadrilateral & 4 & $3\times 3$ Gauss--Legendre & 1 & 9 (\texttt{VTK\_QUAD}) \\
-    \texttt{Q2} & Biquadratic quadrilateral & 9 & $4\times 4$ Gauss--Legendre & 2 & 28 (\texttt{VTK\_BIQUADRATIC\_QUAD}) \\
+    \texttt{Q1} & Bilinear quad & 4 & $3\times 3$ Gauss-Legendre & 1 & 9 (\texttt{VTK\_QUAD}) \\
+    \texttt{Q2} & Biquadratic quad & 9 & $4\times 4$ Gauss-Legendre & 2 & 28 (\texttt{VTK\_BIQUADRATIC\_QUAD}) \\
     \texttt{P1} & Linear triangle & 3 & 3-pt Dunavant (deg 2) & 1 & 5 (\texttt{VTK\_TRIANGLE}) \\
     \texttt{P2} & Quadratic triangle & 6 & 6-pt Dunavant (deg 4) & 2 & 22 (\texttt{VTK\_QUADRATIC\_TRIANGLE}) \\
     \midrule
-    \texttt{H1} & Trilinear hexahedron & 8 & $2\times 2\times 2$ Gauss--Legendre & 1 & 12 (\texttt{VTK\_HEXAHEDRON}) \\
-    \texttt{H2} & Triquadratic hexahedron & 27 & $3\times 3\times 3$ Gauss--Legendre & 2 & 29 (\texttt{VTK\_TRIQUADRATIC\_HEX}) \\
-    \texttt{T1} & Linear tetrahedron (Kuhn) & 4 & 4-pt Keast (deg 2) & 1 & 10 (\texttt{VTK\_TETRA}) \\
+    \texttt{H1} & Trilinear cube (hex) & 8 & $2\times 2\times 2$ Gauss-Legendre & 1 & 12 (\texttt{VTK\_HEXAHEDRON}) \\
+    \texttt{H2} & Triquadratic cube (hex) & 27 & $3\times 3\times 3$ Gauss-Legendre & 2 & 29 (\texttt{VTK\_TRIQUADRATIC\_HEX}) \\
+    \texttt{T1} & Linear tetrahedron & 4 & 4-pt Keast (deg 2) & 1 & 10 (\texttt{VTK\_TETRA}) \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\subsection{3D Conforming 6-Tetrahedron Kuhn Subdivision and 27-Node Hexahedra}
-For \texttt{T1} meshes, each Cartesian voxel $[0,1]^3$ is subdivided into six tetrahedra corresponding to the six coordinate-axis permutations connecting corner $(0,0,0)$ to $(1,1,1)$, oriented so every tetrahedron has strictly positive Jacobian determinant $+\Delta x \Delta y \Delta z$ and volume $\frac{1}{6}\Delta x\Delta y\Delta z$. Opposite voxel faces share identical diagonal directions, ensuring strict inter-element face conformity across the entire 3D grid.
+\subsection{3D Tetrahedral Subdivision and 27-Node Cubes}
+To build \texttt{T1} meshes, each grid cube is divided into six tetrahedra following the six axis-ordered paths from corner $(0,0,0)$ to $(1,1,1)$ (Kuhn triangulation). Every tetrahedron is oriented with positive volume $\frac{1}{6}\Delta x\Delta y\Delta z$, and opposite faces of every cube share the same diagonal orientation so neighboring cubes match cleanly with no hanging edges.
 
-For \texttt{H2} elements, both mesh connectivity and tensor-product quadratic shape functions share a single canonical 27-entry offset table $\{(s_\xi, s_\eta, s_\zeta) \in \{-1, 0, +1\}^3\}$ ordered identically to \texttt{VTK\_TRIQUADRATIC\_HEXAHEDRON} (8 corners, 12 mid-edges, 6 face centers, 1 body center), eliminating indexing discrepancies.
+For \texttt{H2} elements, both mesh generation and shape-function evaluation read from one shared 27-node offset table ordered identically to \texttt{VTK\_TRIQUADRATIC\_HEXAHEDRON} (8 corners, 12 edge midpoints, 6 face centers, and 1 body center).
 
-\subsection{Boundary Integration and $O(\text{nnz})$ Symmetric Dirichlet Elimination}
-Neumann and Robin integrals are evaluated along 1D edge elements in 2D ($ds = \|\partial_\xi \mathbf{x}\|_2\, d\xi$) and trace-conforming 2D surface patches in 3D (\texttt{Q1} for \texttt{H1}, \texttt{Q2} for \texttt{H2}, \texttt{P1} for \texttt{T1}) with surface Jacobian
+\subsection{Boundary Integrals and Symmetry-Preserving Dirichlet Conditions}
+Neumann and Robin walls are integrated over 1D boundary edges in 2D ($ds = \|\partial_\xi \mathbf{x}\|_2\,d\xi$) and matching 2D boundary patches in 3D (\texttt{Q1} for \texttt{H1}, \texttt{Q2} for \texttt{H2}, \texttt{P1} for \texttt{T1}) with surface area element
 \begin{equation}
   dS = \norm{\frac{\partial \mathbf{x}}{\partial \xi} \times \frac{\partial \mathbf{x}}{\partial \eta}}_2 d\xi\,d\eta.
 \end{equation}
-Essential Dirichlet conditions $T_j = g_D(\mathbf{x}_j)$ for $j \in \mathcal{I}_D$ are imposed in a single $O(\text{nnz})$ sweep: for every free row $i \notin \mathcal{I}_D$ and Dirichlet column $j \in \mathcal{I}_D$, $F_i \leftarrow F_i - K_{ij} g_j$ and entry $(i, j)$ is erased; each Dirichlet row $j \in \mathcal{I}_D$ is replaced by the identity row $K_{jj} = 1$, $F_j = g_j$. This preserves exact matrix symmetry and positive definiteness.
+Fixed-temperature Dirichlet nodes ($j \in \mathcal{I}_D$) are enforced in a single $O(\text{nnz})$ pass: for every free row $i \notin \mathcal{I}_D$, known entries $K_{ij} g_j$ are moved to the right-hand side and erased from row $i$, while each Dirichlet row $j$ becomes $1\cdot T_j = g_j$. This keeps $\mathbf{K}$ strictly symmetric so Conjugate Gradient remains valid.
 
 % =============================================================================
-\section{Sparse CSR Storage and Preconditioned Krylov Solvers}
+\section{Sparse CSR Storage and Preconditioned Solvers}
 % =============================================================================
 
-\subsection{Compressed Sparse Row (CSR) Conversion}
-Element stiffness contributions are accumulated dynamically into a row-wise hash map (\texttt{SparseRowMap}) requiring $O(\text{nnz})$ memory instead of dense $O(N^2)$ storage. Immediately after boundary imposition, the system is converted into an immutable \textbf{Compressed Sparse Row (\texttt{CSRMatrix})} structure (\texttt{row\_ptr}, \texttt{col\_idx}, \texttt{values}) with column indices strictly sorted in ascending order per row and diagonal entries cached in \texttt{diag\_}.
+\subsection{From Assembly Maps to Compressed Sparse Row (CSR)}
+During element assembly, entries arrive in arbitrary order and are accumulated in a row-wise hash map (\texttt{SparseRowMap}) taking $O(\text{nnz})$ memory. Once boundary conditions are applied, the matrix is packed into a compact \textbf{Compressed Sparse Row (\texttt{CSRMatrix})} layout (\texttt{row\_ptr}, \texttt{col\_idx}, \texttt{values}) with column indices sorted in ascending order within every row and diagonal entries cached for fast lookup.
 
-\subsection{Matrix-Free SSOR-Preconditioned Conjugate Gradient (PCG)}
-The global stiffness matrix $\mathbf{K} \in \R^{N\times N}$ is SPD with condition number $\kappa(\mathbf{K}) = O(h^{-2}\,k_{\max}/k_{\min})$. Preconditioned Conjugate Gradient minimizes the energy norm $\norm{\mathbf{e}_m}_{\mathbf{K}}$ over the preconditioned Krylov subspace $\mathcal{K}_m(\mathbf{M}^{-1}\mathbf{K}, \mathbf{M}^{-1}\mathbf{r}_0)$. Decomposing $\mathbf{K} = \mathbf{D} + \mathbf{L} + \mathbf{U}$ with $\mathbf{U} = \mathbf{L}^T$ and diagonal $\mathbf{D} \succ 0$, the Symmetric Successive Over-Relaxation (SSOR) preconditioner with relaxation factor $\omega \in (0, 2)$ is defined by
+\subsection{Matrix-Free SSOR-Preconditioned Conjugate Gradient}
+Because $\mathbf{K} \in \R^{N\times N}$ is symmetric and positive definite, Preconditioned Conjugate Gradient (PCG) is the ideal iterative solver. Splitting $\mathbf{K} = \mathbf{D} + \mathbf{L} + \mathbf{U}$ (where $\mathbf{U} = \mathbf{L}^T$ and $\mathbf{D} \succ 0$), the Symmetric Successive Over-Relaxation (SSOR) preconditioner with relaxation factor $\omega \in (0, 2)$ is
 \begin{equation}
   \mathbf{M}_{\text{SSOR}}^{-1} = (\mathbf{D} + \omega\mathbf{U})^{-1}\,\mathbf{D}\,(\mathbf{D} + \omega\mathbf{L})^{-1}.
   \label{eq:ssor_inv}
 \end{equation}
 
-\begin{proposition}[SPD Preservation of Matrix-Free SSOR]
+\begin{proposition}[Symmetry and Positive Definiteness of SSOR]
 For any SPD matrix $\mathbf{K} = \mathbf{D} + \mathbf{L} + \mathbf{L}^T$ and $\omega \in (0, 2)$, $\mathbf{M}_{\text{SSOR}}^{-1}$ is symmetric positive definite.
 \end{proposition}
 \begin{proof}
-Taking the transpose gives $(\mathbf{M}_{\text{SSOR}}^{-1})^T = (\mathbf{D} + \omega\mathbf{L}^T)^{-1}\mathbf{D}^T(\mathbf{D} + \omega\mathbf{U}^T)^{-1} = (\mathbf{D} + \omega\mathbf{U})^{-1}\mathbf{D}(\mathbf{D} + \omega\mathbf{L})^{-1} = \mathbf{M}_{\text{SSOR}}^{-1}$. For any nonzero $\mathbf{x} \in \R^N$, let $\mathbf{w} = (\mathbf{D} + \omega\mathbf{L})^{-1}\mathbf{x} \ne \mathbf{0}$; then $\mathbf{x}^T \mathbf{M}_{\text{SSOR}}^{-1}\mathbf{x} = \mathbf{w}^T \mathbf{D}\mathbf{w} = \sum_i D_{ii} w_i^2 > 0$.
+Transposing gives $(\mathbf{M}_{\text{SSOR}}^{-1})^T = (\mathbf{D} + \omega\mathbf{L}^T)^{-1}\mathbf{D}^T(\mathbf{D} + \omega\mathbf{U}^T)^{-1} = \mathbf{M}_{\text{SSOR}}^{-1}$. For any nonzero vector $\mathbf{x}$, letting $\mathbf{w} = (\mathbf{D} + \omega\mathbf{L})^{-1}\mathbf{x} \ne \mathbf{0}$ yields $\mathbf{x}^T \mathbf{M}_{\text{SSOR}}^{-1}\mathbf{x} = \mathbf{w}^T \mathbf{D}\mathbf{w} = \sum_i D_{ii} w_i^2 > 0$.
 \end{proof}
 
-Because CSR columns are sorted per row, applying $\mathbf{z} = \mathbf{M}_{\text{SSOR}}^{-1}\mathbf{r}$ requires zero additional matrix storage and executes in two linear sweeps:
+Because CSR rows are already sorted by column, applying $\mathbf{z} = \mathbf{M}_{\text{SSOR}}^{-1}\mathbf{r}$ needs zero extra matrix memory and runs in one forward sweep and one backward sweep:
 \begin{align}
   w_i &= \frac{1}{K_{ii}}\!\left(r_i - \omega \sum_{j < i} K_{ij} w_j\right) && (i = 0, \dots, N-1), \\
   z_i &= w_i - \frac{\omega}{K_{ii}} \sum_{j > i} K_{ij} z_j && (i = N-1, \dots, 0).
 \end{align}
-Diagonal Jacobi preconditioning ($\mathbf{M} = \mathbf{D}$), unpreconditioned CG, and Jacobi-preconditioned BiCGSTAB (with deterministic seeded shadow-residual restart on breakdown) are also provided.
+Jacobi diagonal scaling, unpreconditioned CG, and Jacobi-preconditioned BiCGSTAB are also included for comparison and general systems.
 
 % =============================================================================
-\section{Analytical Verification and Automated Test Suite}
+\section{Analytical Benchmarks and Verification}
 % =============================================================================
 
 \subsection{Exact 2D Circular Inclusion Solution}
-Consider a circular inclusion of radius $R$ centered at $(c_x, c_y)$ with inner conductivity $k_1$ and outer conductivity $k_2$ under a uniform far-field $x$-gradient ($f = 0$). Writing $\Delta x = x - c_x = r\cos\theta$, separation of variables for $\nabla^2 T = 0$ yields:
+Place a circle of radius $R$ at $(c_x, c_y)$ with inner conductivity $k_1$ inside a medium of conductivity $k_2$ under a steady far-field horizontal temperature gradient ($f = 0$). Writing $\Delta x = x - c_x = r\cos\theta$, separation of variables for $\nabla^2 T = 0$ produces:
 \begin{equation}
   T_{\text{exact}}^{(2\text{D})}(x, y) = \begin{cases}
     \Delta x, & r < R, \\
@@ -391,14 +390,14 @@ Consider a circular inclusion of radius $R$ centered at $(c_x, c_y)$ with inner 
   \qquad a = \frac{k_1 + k_2}{2k_2}, \quad b = \frac{R^2(k_2 - k_1)}{2k_2}.
   \label{eq:exact_2d}
 \end{equation}
-\textbf{Verification:} Inside $r < R$, $\nabla^2 (\Delta x) = 0$; outside $r > R$, $\Delta x / r^2 = \cos\theta / r$ is the $n=1$ decaying 2D harmonic. At $r = R$:
+Both pieces are harmonic ($\nabla^2 T = 0$), and at $r = R$ the values and normal fluxes match identically:
 \begin{align*}
-  T_{\text{out}}(R,\theta) &= \left(a + \frac{b}{R^2}\right)R\cos\theta = \frac{k_1 + k_2 + k_2 - k_1}{2k_2} R\cos\theta = R\cos\theta = T_{\text{in}}(R,\theta), \\
-  k_2\frac{\partial T_{\text{out}}}{\partial r}\Big|_{r=R} &= k_2\left(a - \frac{b}{R^2}\right)\cos\theta = k_2\frac{k_1 + k_2 - k_2 + k_1}{2k_2}\cos\theta = k_1\cos\theta = k_1\frac{\partial T_{\text{in}}}{\partial r}\Big|_{r=R}.
+  T_{\text{out}}(R,\theta) &= \left(a + \frac{b}{R^2}\right)R\cos\theta = R\cos\theta = T_{\text{in}}(R,\theta), \\
+  k_2\frac{\partial T_{\text{out}}}{\partial r}\Big|_{r=R} &= k_2\left(a - \frac{b}{R^2}\right)\cos\theta = k_1\cos\theta = k_1\frac{\partial T_{\text{in}}}{\partial r}\Big|_{r=R}.
 \end{align*}
 
 \subsection{Exact 3D Spherical Inclusion Solution}
-In $\R^3$, for a sphere of radius $R$ centered at $(c_x, c_y, c_z)$ with $r = \|\mathbf{x}-\mathbf{c}\|_2$ and $\Delta x = x - c_x = r\cos\theta$, the decaying $l=1$ spherical harmonic is $\Delta x / r^3 = \cos\theta / r^2$. Enforcing $a + b/R^3 = 1$ and $k_2(a - 2b/R^3) = k_1$ yields:
+For a sphere of radius $R$ at $(c_x, c_y, c_z)$ with $r = \|\mathbf{x}-\mathbf{c}\|_2$, the decaying exterior harmonic is $\Delta x / r^3$. Matching temperature ($a + b/R^3 = 1$) and normal flux ($k_2(a - 2b/R^3) = k_1$) at $r = R$ gives:
 \begin{equation}
   T_{\text{exact}}^{(3\text{D})}(x, y, z) = \begin{cases}
     \Delta x, & r < R, \\
@@ -407,22 +406,22 @@ In $\R^3$, for a sphere of radius $R$ centered at $(c_x, c_y, c_z)$ with $r = \|
   \qquad a = \frac{k_1 + 2k_2}{3k_2}, \quad b = \frac{R^3(k_2 - k_1)}{3k_2}.
   \label{eq:exact_3d}
 \end{equation}
-Direct Cartesian differentiation confirms $\nabla^2(\Delta x / r^3) = (-9 - 3 - 3)\Delta x\, r^{-5} + 15\Delta x(r^2)r^{-7} = 0$ for $r > 0$.
+Direct differentiation confirms $\nabla^2(\Delta x / r^3) = (-9 - 3 - 3)\Delta x\, r^{-5} + 15\Delta x\,r^2 r^{-7} = 0$ for all $r > 0$.
 
-\subsection{Manufactured Solutions and Automated Verification Suite}
-To verify optimal convergence of all seven element types independently of interface regularization, the test suite (\texttt{tests/test\_suite.cpp}) solves homogeneous manufactured sinusoidal benchmarks:
+\subsection{Manufactured Tests and Automated Suite}
+To verify every element type on smooth fields independently of interface smoothing, \texttt{tests/test\_suite.cpp} also solves homogeneous sinusoidal test cases on $[0, 1]^d$:
 \begin{equation}
   T_{\text{man}}(\mathbf{x}) = \prod_{m=1}^{d} \sin(\pi x_m), \qquad
-  f_{\text{man}}(\mathbf{x}) = d\,k\,\pi^2 \prod_{m=1}^{d} \sin(\pi x_m) \qquad \text{on } [0, 1]^d.
+  f_{\text{man}}(\mathbf{x}) = d\,k\,\pi^2 \prod_{m=1}^{d} \sin(\pi x_m).
 \end{equation}
-In total, \texttt{tests/test\_suite.cpp} executes \textbf{475 automated assertions} verifying: (i) exact 2D and 3D SDF values and CSG identities; (ii) shape function partition of unity ($\sum N_a = 1$), zero gradient sum ($\sum \grad N_a = \mathbf{0}$), and reference-volume quadrature weight sums across \texttt{Q1}, \texttt{Q2}, \texttt{P1}, \texttt{P2}, \texttt{H1}, \texttt{H2}, and \texttt{T1}; (iii) CSR symmetry and convergence of unpreconditioned CG, Jacobi-CG, SSOR-CG (confirming strict iteration reduction), and BiCGSTAB; (iv) manufactured Poisson $L^2(\Omega)$ accuracy across all seven element types; and (v) monotonic $L^2(\Omega)$ error decay under mesh refinement on both the 2D circular and 3D spherical IBM benchmarks.
+Across \textbf{475 automated checks} (run locally and on Windows, Linux, and macOS via GitHub Actions), the suite confirms exact 2D/3D SDF and CSG values, shape-function partition of unity and quadrature weights for all seven elements, CSR symmetry, SSOR iteration speedups over unpreconditioned CG, manufactured Poisson accuracy, and monotonic $L^2(\Omega)$ error reduction on both the 2D circular and 3D spherical benchmarks.
 
 % =============================================================================
-\section{Software Architecture, Usage, and Interactive Workbench}
+\section{Software Design, CLI, and Interactive Web Workbench}
 % =============================================================================
 
-\subsection{Modular Pipeline Architecture}
-Figure~\ref{fig:arch} illustrates the decoupled modular architecture of the library.
+\subsection{Modular Pipeline}
+Figure~\ref{fig:arch} shows how data flows cleanly through the library from shape definition to linear solve and visualization.
 
 \begin{figure}[htbp]
   \centering
@@ -434,12 +433,12 @@ Figure~\ref{fig:arch} illustrates the decoupled modular architecture of the libr
     },
     arrow/.style={-{Stealth[length=2.2mm]}, thick, color=accentblue}
   ]
-    \node[box] (geom) {\textbf{Geometry / CSG}\\\texttt{geometry*.hpp}\\Exact SDFs};
-    \node[box, right=of geom] (mesh) {\textbf{Mesh \& FEM}\\\texttt{mesh*.hpp}\\Q1/Q2/P1/P2\\H1/H2/T1};
+    \node[box] (geom) {\textbf{Geometry \& CSG}\\\texttt{geometry*.hpp}\\Signed Distances};
+    \node[box, right=of geom] (mesh) {\textbf{Mesh \& Elements}\\\texttt{mesh*.hpp}\\Q1/Q2/P1/P2\\H1/H2/T1};
     \node[box, right=of mesh] (asm) {\textbf{IBM Assembler}\\\texttt{assembler.cpp}\\\texttt{solver3d.cpp}\\Weak Form + BCs};
     \node[box, right=of asm] (lin) {\textbf{CSR Solvers}\\\texttt{linear\_solver}\\PCG-SSOR\\BiCGSTAB};
-    \node[box, below=of asm] (io) {\textbf{I/O \& Benchmarks}\\\texttt{io.cpp}, \texttt{solver*.cpp}\\VTK / CSV / $L^2$};
-    \node[box, right=of io] (gui) {\textbf{Web Workbench}\\\texttt{gui/server.py}\\2D/3D Plotly CFD};
+    \node[box, below=of asm] (io) {\textbf{Export \& Metrics}\\\texttt{io.cpp}, \texttt{solver*.cpp}\\VTK / CSV / $L^2$};
+    \node[box, right=of io] (gui) {\textbf{Web Workbench}\\\texttt{gui/static/}\\2D/3D CFD UI};
 
     \draw[arrow] (geom) -- (mesh);
     \draw[arrow] (mesh) -- (asm);
@@ -447,14 +446,14 @@ Figure~\ref{fig:arch} illustrates the decoupled modular architecture of the libr
     \draw[arrow] (lin) |- (io);
     \draw[arrow] (io) -- (gui);
   \end{tikzpicture}
-  \caption{End-to-end modular pipeline of \texttt{IBMThermalPoisson}, from implicit SDF/CSG definitions to CSR Krylov solves, ParaView VTK export, and interactive Web CFD visualization.}
+  \caption{Modular workflow of \texttt{IBMThermalPoisson}, connecting implicit geometry, finite elements, sparse solvers, and interactive visualization.}
   \label{fig:arch}
 \end{figure}
 
-\subsection{C++17 Library API Example}
-All headers reside under \texttt{include/ibm\_thermal/} and follow Google-style docstrings (\texttt{Args:}, \texttt{Returns:}, \texttt{Throws:}, and \texttt{Mathematical Background:}). The snippet below solves a composite 2D CSG problem with mixed Dirichlet, Robin, and adiabatic boundaries:
+\subsection{Using the C++17 Library}
+Every header under \texttt{include/ibm\_thermal/} is documented in Google docstring style with parameter descriptions, return values, and brief mathematical notes. The short program below builds a rounded heat sink with a central hole and mixed thermal boundaries:
 
-\begin{lstlisting}[language=C++, caption={C++17 library API example constructing a CSG heatsink with mixed boundary conditions.}]
+\begin{lstlisting}[language=C++, caption={Example C++17 program using libibm\_thermal for a composite 2D heat sink.}]
 #include <memory>
 #include "ibm_thermal/solver.hpp"
 #include "ibm_thermal/io.hpp"
@@ -487,76 +486,66 @@ int main() {
 }
 \end{lstlisting}
 
-\subsection{Command-Line Interface Reference}
-Table~\ref{tab:cli} documents the unified 2D/3D command-line flags accepted by \texttt{ibm\_thermal\_cli}.
+\subsection{Command-Line Options}
+Pre-built executables for Windows, Linux, and macOS are published automatically under the repository's \href{https://github.com/jprakhar105/IBMThermalPoisson/releases/latest}{Latest GitHub Release}. Table~\ref{tab:cli} summarizes the CLI flags.
 
 \begin{table}[htbp]
   \centering
-  \caption{Command-line flags for \texttt{ibm\_thermal\_cli}.}
+  \caption{Command-line options for \texttt{ibm\_thermal\_cli}.}
   \label{tab:cli}
   \renewcommand{\arraystretch}{1.18}
   \begin{tabular}{@{}ll@{}}
     \toprule
-    \textbf{Flag} & \textbf{Purpose and Accepted Values} \\
+    \textbf{Flag} & \textbf{Description} \\
     \midrule
     \texttt{--dim <2|3>} & Spatial dimension (default: \texttt{2}). \\
     \texttt{--geometry <name>} & 2D: \texttt{circle}, \texttt{ellipse}, \texttt{rectangle}, \texttt{rounded\_rect}, \texttt{annulus}, \texttt{hexagon}, \texttt{star}, \texttt{csg\_demo}. \\
                                & 3D: \texttt{sphere}, \texttt{box}, \texttt{cylinder}, \texttt{ellipsoid}, \texttt{torus}, \texttt{hollow\_sphere}, \texttt{csg\_demo}. \\
-    \texttt{--cx --cy --cz --radius --angle} & Explicit placement, characteristic size, and 2D rotation (degrees) of the solid body. \\
-    \texttt{--csg-spec <str>} & Arbitrary composite CSG recipe: \texttt{op:shape:cx:cy:cz:r:angle;...} \\
+    \texttt{--cx --cy --cz --radius --angle} & Center coordinates, characteristic size, and 2D rotation angle (degrees). \\
+    \texttt{--csg-spec <str>} & Composite shape recipe: \texttt{op:shape:cx:cy:cz:r:angle;...} \\
     \texttt{--element <type>} & 2D: \texttt{Q1}, \texttt{Q2}, \texttt{P1}, \texttt{P2}. \quad 3D: \texttt{H1}, \texttt{H2}, \texttt{T1}. \\
-    \texttt{--nx --ny --nz} & Background cells per coordinate axis. \\
-    \texttt{--k1 --k2} & Inner body conductivity $k_1$ and outer fluid/matrix conductivity $k_2$. \\
+    \texttt{--nx --ny --nz} & Background cells along each axis. \\
+    \texttt{--k1 --k2} & Object conductivity $k_1$ and surrounding fluid/matrix conductivity $k_2$. \\
     \texttt{--interface <model>} & \texttt{diffuse\_cosine}, \texttt{diffuse\_tanh}, \texttt{sharp\_gauss}, \texttt{sharp\_element}. \\
-    \texttt{--blending <rule>} & \texttt{arithmetic} (Voigt) or \texttt{harmonic} (Reuss). \\
+    \texttt{--blending <rule>} & \texttt{arithmetic} or \texttt{harmonic}. \\
     \texttt{--bc <preset>} & \texttt{benchmark}, \texttt{heated\_body}, \texttt{heated\_plate}, \texttt{convective}. \\
     \texttt{--t-body --t-fluid --source} & Object/hot-wall temp, fluid/cold-wall temp, and internal heat source $f$. \\
     \texttt{--solver --precond} & \texttt{cg} or \texttt{bicgstab}; preconditioner \texttt{ssor}, \texttt{jacobi}, or \texttt{none}. \\
-    \texttt{--convergence} & Runs an automated $h$-refinement convergence study and exports \texttt{\_convergence.csv}. \\
-    \texttt{--output <prefix>} & Writes \texttt{<prefix>.csv} and ParaView-ready \texttt{<prefix>.vtk}. \\
+    \texttt{--convergence} & Runs an automated mesh-refinement study and exports \texttt{\_convergence.csv}. \\
+    \texttt{--output <prefix>} & Saves \texttt{<prefix>.csv} and ParaView-ready \texttt{<prefix>.vtk}. \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\subsection{Interactive Local Web Workbench}
-The repository includes a zero-dependency Python standard-library HTTP server (\texttt{gui/server.py}) and a single-page Plotly CFD workbench (\texttt{gui/static/index.html}). Key capabilities include:
+\subsection{Interactive Web Workbench and Live GitHub Pages App}
+Anyone can explore the solver directly in a browser at \href{https://jprakhar105.github.io/IBMThermalPoisson/}{\texttt{jprakhar105.github.io/IBMThermalPoisson}} without installing anything. Locally, running \texttt{python gui/server.py} serves the same interface backed by the compiled C++17 binary. Key features include:
 \begin{itemize}[leftmargin=1.8em]
-  \item \textbf{Immediate Validation View}: Opens with the centered 2D circular inclusion benchmark comparing the simulated temperature field side-by-side against the exact analytical solution on a matched color scale, with one-click switching to the Difference Map or 2D Object Cutaway.
-  \item \textbf{CFD Post-Processing}: Computes Fourier heat flux $\mathbf{q} = -k\grad T$ on the nodal grid, integrates smooth 4th-order Runge--Kutta (RK4) curved heat-flux streamlines with directional arrowheads, overlays constant-temperature isotherms, and renders interactive contour-linked 1D line profiles.
-  \item \textbf{Centered 3D Volumetric Rendering}: Supports Full 3D Filled Volume, 3D Thermal Shells, and Three Intersecting Slices with locked $[-1, 1]^3$ cube axes centered on the origin, optional $y \ge 0$ cutaway clipping, and a live 2D cross-section slice navigator.
-  \item \textbf{Interactive CSG Shape Composer}: Allows combining up to 8 primitive shapes via Union, Smooth Add, Cut Hole (Difference), and Overlap (Intersection) in both 2D and 3D with a live SVG placement preview.
+  \item \textbf{Immediate Validation Comparison}: Opens on the centered 2D circle benchmark with the simulated field alongside the exact analytical solution on a matched color scale, plus one-click switching to the Difference Map or a 2D Object Cutaway view.
+  \item \textbf{Fluid-Dynamics Style Plotting}: Computes conductive heat flux $\mathbf{q} = -k\grad T$, traces curved 4th-order Runge-Kutta (RK4) heat-flow streamlines with directional arrows, overlays constant-temperature contours, and plots movable horizontal cut-line profiles.
+  \item \textbf{Centered 3D Volume and Slicer}: Renders full 3D volumes, thermal shells, or intersecting planes inside a locked $[-1, 1]^3$ cube centered on the origin, with optional front-half cutaway and an interactive XY/XZ/YZ cross-section slider.
+  \item \textbf{Interactive Composite Shape Builder}: Lets users combine up to 8 shapes using union, smooth blend, hole subtraction, and overlap operations with a live preview.
 \end{itemize}
 
 % =============================================================================
-\section{Build Instructions and Reproducibility}
+\section{Building from Source and Future Ideas}
 % =============================================================================
 
-\subsection{Compiling the C++17 Solver and Running Tests}
-\begin{lstlisting}[language=bash, caption={Cross-platform CMake build, GNU Make fallback, Windows PowerShell helper, and Web GUI launch.}]
-# Option 1: CMake (Linux, macOS, Windows)
+\begin{lstlisting}[language=bash, caption={Building locally with CMake, Windows PowerShell, or GNU Make, and starting the local web UI.}]
+# CMake (Linux, macOS, Windows)
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 
-# Option 2: Windows PowerShell (auto-detects g++, clang++, or CMake)
+# Windows PowerShell helper
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 
-# Option 3: GNU Make
+# GNU Make
 make && make test
 
-# Launch the Interactive 2D/3D Web Workbench (Python 3.8+, zero pip installs)
+# Launch local Web Workbench (Python 3.8+, no external packages)
 python gui/server.py
 \end{lstlisting}
 
-\subsection{Compiling This Technical Report}
-To compile \texttt{docs/technical\_report.tex} into a PDF locally (using TeX Live or MiKTeX) or on Overleaf:
-\begin{lstlisting}[language=bash]
-cd docs
-pdflatex technical_report.tex
-pdflatex technical_report.tex
-\end{lstlisting}
-
-\section{Conclusion and Future Directions}
-\texttt{IBMThermalPoisson} transforms a single-geometry 2D prototype into a generalized, verified, and cleanly documented C++17 2D/3D scientific computing library. Natural future extensions include transient heat conduction ($\rho c_p \partial T/\partial t - \grad\cdot(k\grad T) = f$) via Crank--Nicolson or BDF2 time-stepping, adaptive mesh refinement (AMR) localized near $|d(\mathbf{x})| < \varepsilon$, algebraic multigrid (AMG) preconditioning for million-DOF 3D meshes, and OpenMP parallel assembly and SpMV acceleration.
+This PDF report is compiled automatically by GitHub Actions whenever the repository updates and is linked directly from both the README and the live Web Workbench header. Looking ahead, the modular layout makes it straightforward to add time-dependent heat diffusion (such as Crank-Nicolson or BDF2 stepping), local mesh refinement near the immersed boundary, algebraic multigrid preconditioning for very large 3D grids, and OpenMP multi-threaded assembly.
 
 \end{document}
