@@ -834,10 +834,10 @@
         padding: 8px 8px 10px;
       }
       .plot-canvas {
-        height: 360px;
+        height: 410px;
       }
       .plot-canvas.profile-canvas {
-        height: 260px;
+        height: 310px;
       }
       .slice-bar {
         padding: 12px 14px;
@@ -895,10 +895,10 @@
         width: 100%;
       }
       .plot-canvas {
-        height: 380px;
+        height: 400px;
       }
       .plot-canvas.profile-canvas {
-        height: 300px;
+        height: 310px;
       }
     }
     @media (max-width: 360px) {
@@ -1568,11 +1568,13 @@
     function resizeAllPlots() {
       if (typeof Plotly === "undefined") return;
       requestAnimationFrame(() => {
-        ["plot-primary", "plot-secondary", "plot-profile"].forEach(id => {
-          const el = document.getElementById(id);
-          if (el && el.offsetParent !== null && el._fullLayout) {
-            Plotly.Plots.resize(el);
-          }
+        requestAnimationFrame(() => {
+          ["plot-primary", "plot-secondary", "plot-profile"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el && el.offsetParent !== null && el._fullLayout) {
+              Plotly.Plots.resize(el);
+            }
+          });
         });
       });
     }
@@ -2075,16 +2077,26 @@
       return window.innerWidth <= 560;
     }
 
-    function makeColorbar(titleText, compact) {
+    function plotConfig(compact) {
+      return {
+        responsive: true,
+        displaylogo: false,
+        displayModeBar: compact ? false : "hover"
+      };
+    }
+
+    function makeColorbar(titleText, compact, is3D = false) {
       if (compact) {
         return {
           orientation: "h",
           x: 0.5,
           xanchor: "center",
-          y: -0.22,
+          y: is3D ? -0.04 : -0.22,
           yanchor: "top",
           thickness: 10,
-          len: 0.88,
+          len: 0.80,
+          xpad: 0,
+          ypad: 4,
           outlinecolor: "#d5dde8",
           outlinewidth: 1,
           tickfont: { family: FONT_FAMILY, size: 9.5 },
@@ -2102,8 +2114,29 @@
 
     function make2DMargin(compact) {
       return compact
-        ? { t: 10, r: 12, b: 86, l: 42 }
+        ? { t: 14, r: 44, b: 106, l: 44 }
         : { t: 16, r: 74, b: 48, l: 56 };
+    }
+
+    function make2DAxes(xTitle, yTitle, axisStyle, compact) {
+      return {
+        xaxis: {
+          title: { text: xTitle, standoff: compact ? 6 : 8 },
+          range: [-1, 1],
+          constrain: "domain",
+          constraintoward: "center",
+          ...axisStyle
+        },
+        yaxis: {
+          title: { text: yTitle, standoff: compact ? 4 : 8 },
+          range: [-1, 1],
+          scaleanchor: "x",
+          scaleratio: 1,
+          constrain: "domain",
+          constraintoward: "center",
+          ...axisStyle
+        }
+      };
     }
 
     function renderCenterlineProfile(uCoords, tempRow, exactRow, fluxRow, sdfRow, uLabel, sliceDesc) {
@@ -2171,7 +2204,7 @@
       const layout = {
         font: { family: FONT_FAMILY, size: compact ? 10 : 11.5, color: "#334155" },
         margin: compact
-          ? { t: 14, r: mode === "both" ? 46 : 14, b: 82, l: 48 }
+          ? { t: 16, r: mode === "both" ? 48 : 20, b: 92, l: 48 }
           : { t: 36, r: mode === "both" ? 72 : 28, b: 48, l: 66 },
         paper_bgcolor: "#ffffff",
         plot_bgcolor: "#ffffff",
@@ -2179,22 +2212,22 @@
         shapes,
         annotations,
         legend: compact
-          ? { orientation: "h", x: 0.5, xanchor: "center", y: -0.26, yanchor: "top", font: { size: 10 } }
+          ? { orientation: "h", x: 0.5, xanchor: "center", y: -0.32, yanchor: "top", font: { size: 10 } }
           : { orientation: "h", x: 0, y: 1.16, font: { size: 11.5 } },
-        xaxis: { title: { text: uLabel, standoff: compact ? 6 : 10 }, gridcolor: "#eef2f6", linecolor: "#cbd5e1", mirror: true },
+        xaxis: { title: { text: uLabel, standoff: compact ? 6 : 10 }, gridcolor: "#eef2f6", linecolor: "#cbd5e1", mirror: true, automargin: true },
         yaxis: {
           title: { text: mode === "flux" ? (compact ? "|q|" : "Heat Flow Speed |q|") : (compact ? "Temp T" : "Temperature T") },
-          gridcolor: "#eef2f6", linecolor: "#cbd5e1"
+          gridcolor: "#eef2f6", linecolor: "#cbd5e1", automargin: true
         }
       };
       if (mode === "both") {
         layout.yaxis2 = {
           title: { text: compact ? "|q|" : "Heat Flow |q|", font: { color: "#dc2626" } },
-          overlaying: "y", side: "right", showgrid: false, linecolor: "#cbd5e1"
+          overlaying: "y", side: "right", showgrid: false, linecolor: "#cbd5e1", automargin: true
         };
       }
 
-      Plotly.react("plot-profile", traces, layout, { responsive: true, displaylogo: false });
+      Plotly.react("plot-profile", traces, layout, plotConfig(compact));
     }
 
     function updateSliceRange() {
@@ -2337,9 +2370,8 @@
           font: { family: FONT_FAMILY, size: compact ? 10 : 11.5, color: "#334155" },
           margin: make2DMargin(compact),
           paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
-          xaxis: { title: "x", range: [-1, 1], constrain: "domain", ...axisStyle },
-          yaxis: { title: "y", range: [-1, 1], scaleanchor: "x", scaleratio: 1, constrain: "domain", ...axisStyle }
-        }, { responsive: true, displaylogo: false });
+          ...make2DAxes("x", "y", axisStyle, compact)
+        }, plotConfig(compact));
 
         const zFlux = reshape2D(state.derived.FluxMag, nx, ny);
         const exactRow = fields.has_exact ? reshape2D(fields.T_Exact, nx, ny)[jCut] : null;
@@ -2441,9 +2473,8 @@
           font: { family: FONT_FAMILY, size: compact ? 10 : 11.5, color: "#334155" },
           margin: make2DMargin(compact),
           paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
-          xaxis: { title: "x", range: [-1, 1], constrain: "domain", ...axisStyle },
-          yaxis: { title: "y", range: [-1, 1], scaleanchor: "x", scaleratio: 1, constrain: "domain", ...axisStyle }
-        }, { responsive: true, displaylogo: false });
+          ...make2DAxes("x", "y", axisStyle, compact)
+        }, plotConfig(compact));
 
         resizeAllPlots();
       } else {
@@ -2513,9 +2544,8 @@
             font: { family: FONT_FAMILY, size: compact ? 10 : 11.5, color: "#334155" },
             margin: make2DMargin(compact),
             paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
-            xaxis: { title: uLabel, range: [-1, 1], constrain: "domain", ...axisStyle },
-            yaxis: { title: vLabel, range: [-1, 1], scaleanchor: "x", scaleratio: 1, constrain: "domain", ...axisStyle }
-          }, { responsive: true, displaylogo: false });
+            ...make2DAxes(uLabel, vLabel, axisStyle, compact)
+          }, plotConfig(compact));
         }
 
         // Render Centerline Profile along the active 3D slice midpoint
@@ -2540,7 +2570,7 @@
             x: fields.x, y: fields.y, z: fields.y.map(() => fields.x.map(() => fields.z[izMid])),
             surfacecolor: extractSlice3D(scalarArr, nx, ny, nz, "z", izMid),
             colorscale: cmap, reversescale: revScale, opacity: 0.92,
-            colorbar: makeColorbar(fieldDisplayName(fieldKey), compact)
+            colorbar: makeColorbar(fieldDisplayName(fieldKey), compact, true)
           });
           traces3d.push({
             type: "surface",
@@ -2578,7 +2608,7 @@
               surface: { count: 16, fill: 0.92 },
               colorscale: cmap, reversescale: revScale,
               caps: { x: { show: true }, y: { show: true }, z: { show: true } },
-              colorbar: makeColorbar(fieldDisplayName(fieldKey), compact),
+              colorbar: makeColorbar(fieldDisplayName(fieldKey), compact, true),
               lighting: { ambient: 0.72, diffuse: 0.65, specular: 0.25 }
             });
           } else {
@@ -2587,7 +2617,7 @@
               surface: { count: 7, fill: 0.95 }, opacity: 0.50,
               colorscale: cmap, reversescale: revScale,
               caps: { x: { show: true }, y: { show: true }, z: { show: true } },
-              colorbar: makeColorbar(fieldDisplayName(fieldKey), compact),
+              colorbar: makeColorbar(fieldDisplayName(fieldKey), compact, true),
               lighting: { ambient: 0.68, diffuse: 0.75, specular: 0.35 }
             });
           }
@@ -2622,9 +2652,10 @@
         Plotly.react("plot-secondary", traces3d, {
           autosize: true,
           font: { family: FONT_FAMILY, size: compact ? 9.5 : 11, color: "#334155" },
-          margin: compact ? { t: 8, r: 8, b: 64, l: 8 } : { t: 12, r: 12, b: 12, l: 12 },
+          margin: compact ? { t: 8, r: 10, b: 84, l: 10 } : { t: 12, r: 12, b: 12, l: 12 },
           paper_bgcolor: "#ffffff",
           scene: {
+            domain: compact ? { x: [0, 1], y: [0.06, 1] } : { x: [0, 1], y: [0, 1] },
             aspectmode: "manual",
             aspectratio: { x: 1, y: 1, z: 1 },
             bgcolor: "#ffffff",
@@ -2636,7 +2667,7 @@
             yaxis: axis3d("y"),
             zaxis: axis3d("z")
           }
-        }, { responsive: true, displaylogo: false });
+        }, plotConfig(compact));
 
         resizeAllPlots();
       }
