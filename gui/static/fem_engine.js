@@ -612,11 +612,15 @@
     const F = new Float64Array(nNodes);
     const nEn = elements[0].length;
     const dNdx = new Float64Array(nEn), dNdy = new Float64Array(nEn);
+    const Ke = new Float64Array(nEn * nEn);
+    const Fe = new Float64Array(nEn);
     const enforceBody = (params.bc === "heated_body");
     const tBody = params.t_body, tFluid = params.t_fluid, srcVal = params.source;
 
     for (let e = 0; e < elements.length; e++) {
       const conn = elements[e];
+      Ke.fill(0);
+      Fe.fill(0);
       let kElem = k2, phiElem = 0;
       if (iface === "sharp_element") {
         let cx = 0, cy = 0;
@@ -649,16 +653,27 @@
 
         const wDetJ = quad[q][2] * detJ;
         const pen = (enforceBody && phiGp > 1e-6) ? (1e4 * Math.max(k1, k2) / (h * h)) * phiGp : 0;
+        const kw = kGp * wDetJ;
+        const pw = pen * wDetJ;
+        const fw = (srcVal + pen * tBody) * wDetJ;
 
         for (let i = 0; i < nEn; i++) {
-          const gi = conn[i], Ni = sh.N[i];
-          F[gi] += Ni * (srcVal + pen * tBody) * wDetJ;
-          const row = rowMaps[gi];
-          for (let j = 0; j < nEn; j++) {
-            const gj = conn[j];
-            const val = (kGp * (dNdx[i] * dNdx[j] + dNdy[i] * dNdy[j]) + pen * Ni * sh.N[j]) * wDetJ;
-            row.set(gj, (row.get(gj) || 0) + val);
+          const Ni = sh.N[i], gxi = dNdx[i], gyi = dNdy[i], rowOff = i * nEn;
+          Fe[i] += Ni * fw;
+          for (let j = i; j < nEn; j++) {
+            const val = kw * (gxi * dNdx[j] + gyi * dNdy[j]) + pw * Ni * sh.N[j];
+            Ke[rowOff + j] += val;
+            if (j !== i) Ke[j * nEn + i] += val;
           }
+        }
+      }
+
+      for (let i = 0; i < nEn; i++) {
+        const gi = conn[i], row = rowMaps[gi], rowOff = i * nEn;
+        F[gi] += Fe[i];
+        for (let j = 0; j < nEn; j++) {
+          const gj = conn[j];
+          row.set(gj, (row.get(gj) || 0) + Ke[rowOff + j]);
         }
       }
     }
@@ -862,11 +877,15 @@
     const F = new Float64Array(nNodes);
     const nEn = elements[0].length;
     const dNdx = new Float64Array(nEn), dNdy = new Float64Array(nEn), dNdz = new Float64Array(nEn);
+    const Ke = new Float64Array(nEn * nEn);
+    const Fe = new Float64Array(nEn);
     const enforceBody = (params.bc === "heated_body");
     const tBody = params.t_body, tFluid = params.t_fluid, srcVal = params.source;
 
     for (let e = 0; e < elements.length; e++) {
       const conn = elements[e];
+      Ke.fill(0);
+      Fe.fill(0);
       let kElem = k2, phiElem = 0;
       if (iface === "sharp_element") {
         let cx = 0, cy = 0, cz = 0;
@@ -908,16 +927,27 @@
 
         const wDetJ = quad[q][3] * detJ;
         const pen = (enforceBody && phiGp > 1e-6) ? (1e4 * Math.max(k1, k2) / (h * h)) * phiGp : 0;
+        const kw = kGp * wDetJ;
+        const pw = pen * wDetJ;
+        const fw = (srcVal + pen * tBody) * wDetJ;
 
         for (let i = 0; i < nEn; i++) {
-          const gi = conn[i], Ni = sh.N[i];
-          F[gi] += Ni * (srcVal + pen * tBody) * wDetJ;
-          const row = rowMaps[gi];
-          for (let j = 0; j < nEn; j++) {
-            const gj = conn[j];
-            const val = (kGp * (dNdx[i] * dNdx[j] + dNdy[i] * dNdy[j] + dNdz[i] * dNdz[j]) + pen * Ni * sh.N[j]) * wDetJ;
-            row.set(gj, (row.get(gj) || 0) + val);
+          const Ni = sh.N[i], gxi = dNdx[i], gyi = dNdy[i], gzi = dNdz[i], rowOff = i * nEn;
+          Fe[i] += Ni * fw;
+          for (let j = i; j < nEn; j++) {
+            const val = kw * (gxi * dNdx[j] + gyi * dNdy[j] + gzi * dNdz[j]) + pw * Ni * sh.N[j];
+            Ke[rowOff + j] += val;
+            if (j !== i) Ke[j * nEn + i] += val;
           }
+        }
+      }
+
+      for (let i = 0; i < nEn; i++) {
+        const gi = conn[i], row = rowMaps[gi], rowOff = i * nEn;
+        F[gi] += Fe[i];
+        for (let j = 0; j < nEn; j++) {
+          const gj = conn[j];
+          row.set(gj, (row.get(gj) || 0) + Ke[rowOff + j]);
         }
       }
     }

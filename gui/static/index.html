@@ -6,9 +6,12 @@
   <title>Poisson Solver</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
   <script src="fem_engine.js"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"
+    onload="window.__onPlotlyLoaded && window.__onPlotlyLoaded()"
+    onerror="if(!this.dataset.fb){this.dataset.fb='1';var s=document.createElement('script');s.async=true;s.src='https://cdn.plot.ly/plotly-2.35.2.min.js';s.onload=function(){window.__onPlotlyLoaded&&window.__onPlotlyLoaded();};document.head.appendChild(s);}"></script>
   <style>
     :root {
       --bg-page: #f6f8fb;
@@ -1407,6 +1410,7 @@
     }
 
     function resizeAllPlots() {
+      if (typeof Plotly === "undefined") return;
       requestAnimationFrame(() => {
         ["plot-primary", "plot-secondary", "plot-profile"].forEach(id => {
           const el = document.getElementById(id);
@@ -2020,7 +2024,7 @@
 
     function renderPlots(sliceOnly = false) {
       const res = state.lastResult;
-      if (!res) return;
+      if (!res || typeof Plotly === "undefined") return;
 
       const { summary, fields } = res;
       const stage = document.getElementById("plot-stage");
@@ -2565,17 +2569,32 @@
       }
     }
 
+    window.__onPlotlyLoaded = function () {
+      if (state.lastResult) renderPlots();
+    };
+
     async function checkStatus() {
-      try {
-        const resp = await fetch("/api/status");
-        if (!resp.ok) {
-          useBrowserEngine = true;
-        } else {
-          const st = await resp.json();
-          if (!st.binary_found) useBrowserEngine = true;
-        }
-      } catch (_) {
+      const isStaticHost =
+        window.location.hostname.endsWith("github.io") ||
+        window.location.protocol === "file:";
+      if (isStaticHost) {
         useBrowserEngine = true;
+        document.getElementById("nx").value = "30";
+      } else {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 1200);
+          const resp = await fetch("/api/status", { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (!resp.ok) {
+            useBrowserEngine = true;
+          } else {
+            const st = await resp.json();
+            if (!st.binary_found) useBrowserEngine = true;
+          }
+        } catch (_) {
+          useBrowserEngine = true;
+        }
       }
       runSolve();
     }
