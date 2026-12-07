@@ -350,6 +350,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
     }
     .csg-part-grid {
@@ -470,12 +471,14 @@
     }
     .equation {
       font-family: var(--font-mono);
-      font-size: 12.5px;
+      font-size: clamp(11px, 2.6vw, 12.5px);
       font-weight: 500;
       color: var(--accent);
       background: var(--accent-tint);
       padding: 4px 11px;
       border-radius: 6px;
+      max-width: 100%;
+      overflow-wrap: anywhere;
     }
     .overview p {
       font-size: 13px;
@@ -517,20 +520,20 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 7px;
-      font-size: 11px;
+      gap: 6px;
+      font-size: clamp(10px, 2.5vw, 11.5px);
+      line-height: 1.3;
       color: var(--ink-muted);
       font-weight: 600;
     }
     .stat-value {
       font-family: var(--font-mono);
-      font-size: 13.5px;
+      font-size: clamp(11.5px, 2.9vw, 13.5px);
       font-weight: 600;
       color: var(--ink);
       margin-top: 5px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
     }
 
     /* Field & Overlay Controls */
@@ -577,6 +580,8 @@
     }
     .overlay-group select {
       width: auto;
+      max-width: 100%;
+      min-width: 0;
       padding: 7px 11px;
       font-size: 12px;
     }
@@ -615,8 +620,8 @@
       font-weight: 500;
       color: var(--ink-2);
     }
-    .slice-group select { width: auto; padding: 7px 11px; font-size: 12px; }
-    .slice-group input[type="range"] { width: 170px; }
+    .slice-group select { width: auto; max-width: 100%; min-width: 0; padding: 7px 11px; font-size: 12px; }
+    .slice-group input[type="range"] { width: 170px; max-width: 100%; }
 
     .snap-btn {
       border: 1px solid var(--border);
@@ -657,20 +662,28 @@
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px 12px;
       font-size: 13px;
       font-weight: 600;
       color: var(--ink);
+    }
+    .plot-head > span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      line-height: 1.4;
     }
     .plot-head-right {
       display: inline-flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 8px 12px;
+      max-width: 100%;
     }
 
     .mini-switch {
       display: inline-flex;
+      flex-wrap: wrap;
+      max-width: 100%;
       background: var(--bg-soft);
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -680,13 +693,15 @@
     .mini-switch button {
       border: none;
       background: transparent;
-      padding: 5px 11px;
+      padding: 5px 10px;
       border-radius: 4px;
       font-family: var(--font-sans);
       font-size: 11px;
       font-weight: 600;
       color: var(--ink-muted);
       cursor: pointer;
+      flex: 1 1 auto;
+      text-align: center;
       transition: all 0.12s ease;
     }
     .mini-switch button.active {
@@ -698,12 +713,14 @@
     .cutline-nav {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      flex-wrap: wrap;
+      max-width: 100%;
+      gap: 6px 8px;
       font-size: 12px;
       font-weight: 500;
       color: var(--ink-2);
     }
-    .cutline-nav input[type="range"] { width: 120px; }
+    .cutline-nav input[type="range"] { width: 120px; max-width: 100%; }
 
     .plot-canvas-wrap { padding: 12px 14px 14px; }
     .plot-canvas {
@@ -844,6 +861,14 @@
       }
     }
     @media (max-width: 440px) {
+      .header-controls .btn {
+        padding: 7px 10px;
+        font-size: 11.5px;
+      }
+      .seg-switch button {
+        padding: 5px 11px;
+        font-size: 11.5px;
+      }
       .two-col {
         grid-template-columns: 1fr;
       }
@@ -862,6 +887,23 @@
         flex: 1 1 auto;
         text-align: center;
         padding: 7px 10px;
+        font-size: 11.5px;
+      }
+      .plot-head-right,
+      .mini-switch,
+      .cutline-nav {
+        width: 100%;
+      }
+      .plot-canvas {
+        height: 380px;
+      }
+      .plot-canvas.profile-canvas {
+        height: 300px;
+      }
+    }
+    @media (max-width: 360px) {
+      .stats-bar {
+        grid-template-columns: 1fr;
       }
     }
   </style>
@@ -2029,16 +2071,52 @@
       };
     }
 
+    function isCompactPlot() {
+      return window.innerWidth <= 560;
+    }
+
+    function makeColorbar(titleText, compact) {
+      if (compact) {
+        return {
+          orientation: "h",
+          x: 0.5,
+          xanchor: "center",
+          y: -0.22,
+          yanchor: "top",
+          thickness: 10,
+          len: 0.88,
+          outlinecolor: "#d5dde8",
+          outlinewidth: 1,
+          tickfont: { family: FONT_FAMILY, size: 9.5 },
+          title: { text: titleText, side: "bottom", font: { family: FONT_FAMILY, size: 10 } }
+        };
+      }
+      return {
+        title: { text: titleText, side: "right", font: { family: FONT_FAMILY, size: 11 } },
+        thickness: 13,
+        len: 0.88,
+        outlinecolor: "#d5dde8",
+        outlinewidth: 1
+      };
+    }
+
+    function make2DMargin(compact) {
+      return compact
+        ? { t: 10, r: 12, b: 86, l: 42 }
+        : { t: 16, r: 74, b: 48, l: 56 };
+    }
+
     function renderCenterlineProfile(uCoords, tempRow, exactRow, fluxRow, sdfRow, uLabel, sliceDesc) {
       document.getElementById("profile-frame").style.display = "flex";
       document.getElementById("profile-title").textContent = `Line Profile (${sliceDesc})`;
 
+      const compact = isCompactPlot();
       const mode = state.profileMode;
       const traces = [];
 
       if (mode === "temp" || mode === "both") {
         traces.push({
-          type: "scatter", mode: "lines", name: "Simulated Temperature",
+          type: "scatter", mode: "lines", name: compact ? "Simulated T" : "Simulated Temperature",
           x: uCoords, y: tempRow,
           fill: mode === "temp" ? "tozeroy" : "none",
           fillcolor: "rgba(29, 78, 216, 0.07)",
@@ -2047,7 +2125,7 @@
         });
         if (exactRow) {
           traces.push({
-            type: "scatter", mode: "lines", name: "Exact Analytical Solution",
+            type: "scatter", mode: "lines", name: compact ? "Exact T" : "Exact Analytical Solution",
             x: uCoords, y: exactRow,
             line: { color: "#111827", width: 1.8, dash: "dash" },
             hovertemplate: "Exact T: %{y:.4f}<extra></extra>"
@@ -2057,7 +2135,7 @@
 
       if (mode === "flux" || mode === "both") {
         traces.push({
-          type: "scatter", mode: "lines", name: "Heat Flow Speed |q|",
+          type: "scatter", mode: "lines", name: compact ? "Heat Flow |q|" : "Heat Flow Speed |q|",
           x: uCoords, y: fluxRow,
           yaxis: mode === "both" ? "y2" : "y",
           fill: mode === "flux" ? "tozeroy" : "none",
@@ -2080,32 +2158,38 @@
             fillcolor: "rgba(15, 23, 42, 0.05)",
             line: { color: "rgba(15, 23, 42, 0.25)", width: 1, dash: "dot" }
           });
-          annotations.push({
-            x: 0.5 * (segStart + segEnd), y: 0.95, xref: "x", yref: "paper",
-            text: "Inside Object", showarrow: false,
-            font: { family: FONT_FAMILY, size: 10.5, color: "#334155", weight: 600 }
-          });
+          if (!compact || (segEnd - segStart) >= 0.45) {
+            annotations.push({
+              x: 0.5 * (segStart + segEnd), y: 0.96, xref: "x", yref: "paper",
+              text: compact ? "Object" : "Inside Object", showarrow: false,
+              font: { family: FONT_FAMILY, size: compact ? 9.5 : 10.5, color: "#334155", weight: 600 }
+            });
+          }
         }
       }
 
       const layout = {
-        font: { family: FONT_FAMILY, size: 11.5, color: "#334155" },
-        margin: { t: 28, r: mode === "both" ? 72 : 28, b: 48, l: 66 },
+        font: { family: FONT_FAMILY, size: compact ? 10 : 11.5, color: "#334155" },
+        margin: compact
+          ? { t: 14, r: mode === "both" ? 46 : 14, b: 82, l: 48 }
+          : { t: 36, r: mode === "both" ? 72 : 28, b: 48, l: 66 },
         paper_bgcolor: "#ffffff",
         plot_bgcolor: "#ffffff",
         hovermode: "x unified",
         shapes,
         annotations,
-        legend: { orientation: "h", x: 0, y: 1.15, font: { size: 11.5 } },
-        xaxis: { title: { text: uLabel, standoff: 10 }, gridcolor: "#eef2f6", linecolor: "#cbd5e1", mirror: true },
+        legend: compact
+          ? { orientation: "h", x: 0.5, xanchor: "center", y: -0.26, yanchor: "top", font: { size: 10 } }
+          : { orientation: "h", x: 0, y: 1.16, font: { size: 11.5 } },
+        xaxis: { title: { text: uLabel, standoff: compact ? 6 : 10 }, gridcolor: "#eef2f6", linecolor: "#cbd5e1", mirror: true },
         yaxis: {
-          title: { text: mode === "flux" ? "Heat Flow Speed |q|" : "Temperature T" },
+          title: { text: mode === "flux" ? (compact ? "|q|" : "Heat Flow Speed |q|") : (compact ? "Temp T" : "Temperature T") },
           gridcolor: "#eef2f6", linecolor: "#cbd5e1"
         }
       };
       if (mode === "both") {
         layout.yaxis2 = {
-          title: { text: "Heat Flow |q|", font: { color: "#dc2626" } },
+          title: { text: compact ? "|q|" : "Heat Flow |q|", font: { color: "#dc2626" } },
           overlaying: "y", side: "right", showgrid: false, linecolor: "#cbd5e1"
         };
       }
@@ -2159,12 +2243,13 @@
       const showVec = document.getElementById("show-vectors").checked;
       const showBnd = document.getElementById("show-boundary").checked;
 
+      const compact = isCompactPlot();
       const axisStyle = {
         gridcolor: "#edf1f6",
         zerolinecolor: "#d5dde8",
         linecolor: "#b6c2d2",
         mirror: true,
-        tickfont: { family: FONT_FAMILY, size: 11 }
+        tickfont: { family: FONT_FAMILY, size: compact ? 9.5 : 11 }
       };
       const isoColor = isDarkMap ? "rgba(255, 255, 255, 0.38)" : "rgba(15, 23, 42, 0.26)";
 
@@ -2212,10 +2297,7 @@
             colorscale: cmap, reversescale: revScale,
             ncontours: 36,
             contours: { coloring: "heatmap", showlines: false },
-            colorbar: {
-              title: { text: fieldDisplayName(fieldKey), side: "right", font: { family: FONT_FAMILY, size: 11 } },
-              thickness: 13, len: 0.88, outlinecolor: "#d5dde8", outlinewidth: 1
-            }
+            colorbar: makeColorbar(fieldDisplayName(fieldKey), compact)
           }
         ];
 
@@ -2252,8 +2334,8 @@
           `Simulated ${fieldDisplayName(fieldKey)} (${summary.element})`;
         Plotly.react("plot-primary", traces, {
           autosize: true,
-          font: { family: FONT_FAMILY, size: 11.5, color: "#334155" },
-          margin: { t: 16, r: 74, b: 48, l: 56 },
+          font: { family: FONT_FAMILY, size: compact ? 10 : 11.5, color: "#334155" },
+          margin: make2DMargin(compact),
           paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
           xaxis: { title: "x", range: [-1, 1], constrain: "domain", ...axisStyle },
           yaxis: { title: "y", range: [-1, 1], scaleanchor: "x", scaleratio: 1, constrain: "domain", ...axisStyle }
@@ -2289,10 +2371,7 @@
             type: "contour", x: fields.x, y: fields.y, z: zExact,
             zmin: zMin, zmax: zMax, colorscale: cmap, reversescale: revScale,
             ncontours: 36, contours: { coloring: "heatmap", showlines: false },
-            colorbar: {
-              title: { text: "Exact T", side: "right", font: { family: FONT_FAMILY, size: 11 } },
-              thickness: 13, len: 0.88, outlinecolor: "#d5dde8", outlinewidth: 1
-            }
+            colorbar: makeColorbar("Exact T", compact)
           });
           if (showIso) {
             secTraces.push({
@@ -2307,10 +2386,7 @@
           secTraces.push({
             type: "contour", x: fields.x, y: fields.y, z: reshape2D(fields.AbsError, nx, ny),
             colorscale: "Inferno", contours: { coloring: "heatmap", showlines: false },
-            colorbar: {
-              title: { text: "|Sim - Exact|", side: "right", font: { family: FONT_FAMILY, size: 11 } },
-              thickness: 13, len: 0.88, outlinecolor: "#d5dde8", outlinewidth: 1
-            }
+            colorbar: makeColorbar("|Sim - Exact|", compact)
           });
         } else {
           // 2D Object Cutaway: muted surrounding fluid + full-color isolated solid interior
@@ -2335,10 +2411,7 @@
               colorscale: cmap, reversescale: revScale,
               ncontours: 28,
               contours: { coloring: "heatmap", showlines: false },
-              colorbar: {
-                title: { text: `Object ${fieldDisplayName(fieldKey)}`, side: "right", font: { family: FONT_FAMILY, size: 11 } },
-                thickness: 13, len: 0.88, outlinecolor: "#d5dde8", outlinewidth: 1
-              }
+              colorbar: makeColorbar(`Object ${fieldDisplayName(fieldKey)}`, compact)
             }
           );
           if (showIso) {
@@ -2365,8 +2438,8 @@
 
         Plotly.react("plot-secondary", secTraces, {
           autosize: true,
-          font: { family: FONT_FAMILY, size: 11.5, color: "#334155" },
-          margin: { t: 16, r: 74, b: 48, l: 56 },
+          font: { family: FONT_FAMILY, size: compact ? 10 : 11.5, color: "#334155" },
+          margin: make2DMargin(compact),
           paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
           xaxis: { title: "x", range: [-1, 1], constrain: "domain", ...axisStyle },
           yaxis: { title: "y", range: [-1, 1], scaleanchor: "x", scaleratio: 1, constrain: "domain", ...axisStyle }
@@ -2410,10 +2483,7 @@
               type: "contour", x: uAxis, y: vAxis, z: sliceField,
               colorscale: cmap, reversescale: revScale, ncontours: 32,
               contours: { coloring: "heatmap", showlines: false },
-              colorbar: {
-                title: { text: fieldDisplayName(fieldKey), side: "right", font: { family: FONT_FAMILY, size: 11 } },
-                thickness: 13, len: 0.88, outlinecolor: "#d5dde8", outlinewidth: 1
-              }
+              colorbar: makeColorbar(fieldDisplayName(fieldKey), compact)
             }
           ];
           if (showIso) {
@@ -2440,8 +2510,8 @@
             `Cross-Section (${uLabel}${vLabel} at ${axis} = ${coordVal.toFixed(2)})`;
           Plotly.react("plot-primary", sliceTraces, {
             autosize: true,
-            font: { family: FONT_FAMILY, size: 11.5, color: "#334155" },
-            margin: { t: 16, r: 74, b: 48, l: 56 },
+            font: { family: FONT_FAMILY, size: compact ? 10 : 11.5, color: "#334155" },
+            margin: make2DMargin(compact),
             paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
             xaxis: { title: uLabel, range: [-1, 1], constrain: "domain", ...axisStyle },
             yaxis: { title: vLabel, range: [-1, 1], scaleanchor: "x", scaleratio: 1, constrain: "domain", ...axisStyle }
@@ -2470,7 +2540,7 @@
             x: fields.x, y: fields.y, z: fields.y.map(() => fields.x.map(() => fields.z[izMid])),
             surfacecolor: extractSlice3D(scalarArr, nx, ny, nz, "z", izMid),
             colorscale: cmap, reversescale: revScale, opacity: 0.92,
-            colorbar: { thickness: 12, len: 0.85, title: { text: fieldDisplayName(fieldKey), side: "right", font: { family: FONT_FAMILY, size: 11 } } }
+            colorbar: makeColorbar(fieldDisplayName(fieldKey), compact)
           });
           traces3d.push({
             type: "surface",
@@ -2508,7 +2578,7 @@
               surface: { count: 16, fill: 0.92 },
               colorscale: cmap, reversescale: revScale,
               caps: { x: { show: true }, y: { show: true }, z: { show: true } },
-              colorbar: { thickness: 12, len: 0.85, title: { text: fieldDisplayName(fieldKey), side: "right", font: { family: FONT_FAMILY, size: 11 } } },
+              colorbar: makeColorbar(fieldDisplayName(fieldKey), compact),
               lighting: { ambient: 0.72, diffuse: 0.65, specular: 0.25 }
             });
           } else {
@@ -2517,7 +2587,7 @@
               surface: { count: 7, fill: 0.95 }, opacity: 0.50,
               colorscale: cmap, reversescale: revScale,
               caps: { x: { show: true }, y: { show: true }, z: { show: true } },
-              colorbar: { thickness: 12, len: 0.85, title: { text: fieldDisplayName(fieldKey), side: "right", font: { family: FONT_FAMILY, size: 11 } } },
+              colorbar: makeColorbar(fieldDisplayName(fieldKey), compact),
               lighting: { ambient: 0.68, diffuse: 0.75, specular: 0.35 }
             });
           }
@@ -2551,8 +2621,8 @@
 
         Plotly.react("plot-secondary", traces3d, {
           autosize: true,
-          font: { family: FONT_FAMILY, size: 11, color: "#334155" },
-          margin: { t: 12, r: 12, b: 12, l: 12 },
+          font: { family: FONT_FAMILY, size: compact ? 9.5 : 11, color: "#334155" },
+          margin: compact ? { t: 8, r: 8, b: 64, l: 8 } : { t: 12, r: 12, b: 12, l: 12 },
           paper_bgcolor: "#ffffff",
           scene: {
             aspectmode: "manual",
@@ -2727,9 +2797,18 @@
     }
 
     let resizeTimer = null;
+    let lastCompactMode = isCompactPlot();
     function schedulePlotResize() {
       if (resizeTimer) clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(resizeAllPlots, 120);
+      resizeTimer = setTimeout(() => {
+        const nowCompact = isCompactPlot();
+        if (nowCompact !== lastCompactMode) {
+          lastCompactMode = nowCompact;
+          if (state.lastResult) renderPlots();
+          return;
+        }
+        resizeAllPlots();
+      }, 120);
     }
     window.addEventListener("resize", schedulePlotResize);
     if (typeof ResizeObserver !== "undefined") {
