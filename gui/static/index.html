@@ -36,6 +36,7 @@
 
     html, body {
       min-height: 100%;
+      overflow-x: clip;
       font-family: var(--font-sans);
       background: var(--bg-page);
       color: var(--ink);
@@ -49,24 +50,27 @@
       position: sticky;
       top: 0;
       z-index: 30;
-      height: 68px;
+      min-height: 64px;
       background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
-      padding: 0 36px;
+      padding: 10px clamp(14px, 2.8vw, 36px);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 24px;
+      flex-wrap: wrap;
+      gap: 10px 20px;
     }
 
     .brand {
       display: flex;
       align-items: baseline;
-      gap: 14px;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      min-width: 0;
     }
     .brand h1 {
-      font-size: 18px;
+      font-size: clamp(16px, 1.5vw, 18px);
       font-weight: 700;
       letter-spacing: -0.02em;
       color: var(--ink);
@@ -80,7 +84,12 @@
     .header-controls {
       display: flex;
       align-items: center;
-      gap: 14px;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+    }
+
+    .mobile-controls-btn {
+      display: none;
     }
 
     .seg-switch {
@@ -138,19 +147,20 @@
       color: var(--ink);
     }
 
-    /* Two-Column Spacious Workbench */
+    /* Two-Column Adaptive Workbench */
     .layout {
       display: grid;
-      grid-template-columns: 420px minmax(0, 1fr);
-      min-height: calc(100vh - 68px);
+      grid-template-columns: clamp(320px, 28vw, 410px) minmax(0, 1fr);
+      min-height: calc(100vh - 64px);
     }
 
     aside.inspector {
       background: var(--bg-panel);
       border-right: 1px solid var(--border);
-      padding: 28px 32px 54px;
+      padding: 22px clamp(16px, 2.2vw, 30px) 48px;
       display: flex;
       flex-direction: column;
+      min-width: 0;
     }
 
     .inspector-section {
@@ -412,10 +422,10 @@
 
     /* Main Stage */
     main.stage {
-      padding: 34px 42px 60px;
+      padding: clamp(16px, 2.5vw, 34px) clamp(14px, 3vw, 42px) 54px;
       display: flex;
       flex-direction: column;
-      gap: 28px;
+      gap: clamp(18px, 2vw, 28px);
       min-width: 0;
     }
 
@@ -491,33 +501,35 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 18px 24px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 18px 0;
+      padding: 16px 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 14px 18px;
     }
     .stat-item {
-      flex: 1 1 135px;
-      padding: 0 18px;
-      border-right: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 7px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      min-width: 0;
     }
-    .stat-item:first-child { padding-left: 0; }
-    .stat-item:last-child { border-right: none; padding-right: 0; }
     .stat-label {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 7px;
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--ink-muted);
       font-weight: 600;
     }
     .stat-value {
       font-family: var(--font-mono);
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
       color: var(--ink);
       margin-top: 5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
 
@@ -696,8 +708,11 @@
     .plot-canvas-wrap { padding: 12px 14px 14px; }
     .plot-canvas {
       width: 100%;
-      height: 530px;
+      height: clamp(360px, 54vh, 530px);
       position: relative;
+    }
+    .plot-canvas.profile-canvas {
+      height: clamp(250px, 34vh, 310px);
     }
     .empty-msg {
       position: absolute;
@@ -746,10 +761,108 @@
 
     @media (max-width: 1240px) {
       .plot-stage.split { grid-template-columns: 1fr; }
+      .brand .subtitle { display: none; }
     }
     @media (max-width: 980px) {
       .layout { grid-template-columns: 1fr; }
-      aside.inspector { border-right: none; border-bottom: 1px solid var(--border); }
+      aside.inspector {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 18px 18px 28px;
+      }
+      aside.inspector.mobile-collapsed {
+        display: none;
+      }
+      .mobile-controls-btn {
+        display: inline-flex;
+      }
+      .header-controls .btn {
+        padding: 8px 12px;
+        font-size: 12px;
+      }
+    }
+    @media (max-width: 680px) {
+      header {
+        position: relative;
+        padding: 12px 14px;
+        gap: 10px;
+      }
+      .header-controls {
+        width: 100%;
+        justify-content: flex-start;
+      }
+      .header-controls .btn-primary {
+        flex: 1 1 140px;
+        justify-content: center;
+      }
+      .overview {
+        padding: 16px 18px;
+      }
+      .overview-title h2 {
+        font-size: 14px;
+      }
+      .equation {
+        font-size: 11.5px;
+      }
+      .stats-bar {
+        padding: 12px 14px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .plot-head {
+        padding: 12px 14px;
+        font-size: 12.5px;
+      }
+      .plot-canvas-wrap {
+        padding: 8px 8px 10px;
+      }
+      .plot-canvas {
+        height: 360px;
+      }
+      .plot-canvas.profile-canvas {
+        height: 260px;
+      }
+      .slice-bar {
+        padding: 12px 14px;
+      }
+      .slice-group input[type="range"],
+      .cutline-nav input[type="range"] {
+        width: 110px;
+        flex: 1 1 90px;
+      }
+      .csg-part-grid.cols-4 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .placement-box {
+        grid-template-columns: 110px 1fr;
+        gap: 12px;
+        padding: 12px;
+      }
+      .placement-svg {
+        width: 110px;
+        height: 110px;
+      }
+    }
+    @media (max-width: 440px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+      .placement-box {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        text-align: center;
+      }
+      .reset-link {
+        align-self: center;
+      }
+      .tabs {
+        width: 100%;
+      }
+      .tab {
+        flex: 1 1 auto;
+        text-align: center;
+        padding: 7px 10px;
+      }
     }
   </style>
 </head>
@@ -761,6 +874,7 @@
     </div>
 
     <div class="header-controls">
+      <button id="controls-toggle-btn" class="btn btn-quiet mobile-controls-btn" type="button" onclick="toggleMobileControls()">Settings</button>
       <div class="seg-switch" role="tablist" aria-label="Simulation Dimension">
         <button id="btn-2d" class="active" onclick="setDim(2, true)">2D</button>
         <button id="btn-3d" onclick="setDim(3, true)">3D</button>
@@ -775,7 +889,7 @@
 
   <div class="layout">
     <!-- Left Controls Panel -->
-    <aside class="inspector">
+    <aside id="inspector-panel" class="inspector">
       <!-- 1. Object & Position -->
       <div class="inspector-section">
         <div class="sec-head">
@@ -1174,7 +1288,7 @@
           </div>
         </div>
         <div class="plot-canvas-wrap">
-          <div id="plot-profile" class="plot-canvas" style="height: 310px;"></div>
+          <div id="plot-profile" class="plot-canvas profile-canvas"></div>
         </div>
       </section>
     </main>
@@ -2488,6 +2602,7 @@
     }
 
     async function runSolve() {
+      if (window.innerWidth <= 768) toggleMobileControls(true);
       const btn = document.getElementById("run-btn");
       btn.disabled = true;
       btn.textContent = "Solving...";
@@ -2597,6 +2712,35 @@
         }
       }
       runSolve();
+    }
+
+    function toggleMobileControls(forceState) {
+      const panel = document.getElementById("inspector-panel");
+      const btn = document.getElementById("controls-toggle-btn");
+      if (!panel || !btn) return;
+      const collapsed = typeof forceState === "boolean"
+        ? forceState
+        : !panel.classList.contains("mobile-collapsed");
+      panel.classList.toggle("mobile-collapsed", collapsed);
+      btn.textContent = collapsed ? "Show Controls" : "Hide Controls";
+      resizeAllPlots();
+    }
+
+    let resizeTimer = null;
+    function schedulePlotResize() {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(resizeAllPlots, 120);
+    }
+    window.addEventListener("resize", schedulePlotResize);
+    if (typeof ResizeObserver !== "undefined") {
+      const stageEl = document.getElementById("plot-stage");
+      if (stageEl) new ResizeObserver(schedulePlotResize).observe(stageEl);
+    }
+
+    if (window.innerWidth <= 768) {
+      toggleMobileControls(true);
+    } else {
+      toggleMobileControls(false);
     }
 
     setDim(2, false);
