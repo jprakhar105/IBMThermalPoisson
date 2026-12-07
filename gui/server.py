@@ -317,6 +317,17 @@ def make_handler(binary_override: Optional[str]) -> type[http.server.BaseHTTPReq
                     STATIC_DIR / "fem_engine.js",
                     "application/javascript; charset=utf-8",
                 )
+            elif self.path == "/technical_report.pdf":
+                local_pdf = REPO_ROOT / "docs" / "technical_report.pdf"
+                if local_pdf.is_file():
+                    self._send_file(local_pdf, "application/pdf")
+                else:
+                    self.send_response(302)
+                    self.send_header(
+                        "Location",
+                        "https://jprakhar105.github.io/IBMThermalPoisson/technical_report.pdf",
+                    )
+                    self.end_headers()
             elif self.path == "/api/status":
                 binary = find_solver_binary(binary_override)
                 self._send_json(200, {

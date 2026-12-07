@@ -1,4 +1,4 @@
-name: Build, Test & Deploy GitHub Pages
+name: Build, Test, PDF Report & Deploy
 
 on:
   push:
@@ -8,18 +8,35 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: "pages-and-release"
   cancel-in-progress: false
 
 jobs:
   build-and-test-cpp:
-    name: C++17 Build & Verification Suite (2D & 3D)
-    runs-on: ubuntu-latest
+    name: C++17 Build & Tests (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: linux-x64
+            bin_src: build/ibm_thermal_cli
+            bin_out: ibm_thermal_cli-linux-x64
+          - os: windows-latest
+            label: windows-x64
+            bin_src: build/Release/ibm_thermal_cli.exe
+            bin_out: ibm_thermal_cli-windows-x64.exe
+          - os: macos-latest
+            label: macos-arm64
+            bin_src: build/ibm_thermal_cli
+            bin_out: ibm_thermal_cli-macos-arm64
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,15 +45,47 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
       - name: Build library, CLI, example, and tests
-        run: cmake --build build --parallel
+        run: cmake --build build --config Release --parallel
 
       - name: Run 2D & 3D verification test suite
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package pre-built binary
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "${{ matrix.bin_src }}" "dist/${{ matrix.bin_out }}"
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.label }}
+          path: dist/${{ matrix.bin_out }}
+
+  build-latex-pdf:
+    name: Compile LaTeX Technical Report (PDF)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile docs/technical_report.tex
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: technical_report.tex
+          working_directory: docs
+          args: -pdf -interaction=nonstopmode -halt-on-error
+
+      - name: Upload compiled PDF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: technical-report-pdf
+          path: docs/technical_report.pdf
 
   deploy-pages:
-    name: Deploy Poisson Solver Web Workbench
+    name: Deploy Web Workbench & PDF to GitHub Pages
     if: github.event_name != 'pull_request'
-    needs: build-and-test-cpp
+    needs: [build-and-test-cpp, build-latex-pdf]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -45,11 +94,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Download compiled PDF
+        uses: actions/download-artifact@v4
+        with:
+          name: technical-report-pdf
+          path: _pdf
+
       - name: Stage static GitHub Pages site
         run: |
           mkdir -p _site
           cp gui/static/index.html _site/index.html
           cp gui/static/fem_engine.js _site/fem_engine.js
+          cp _pdf/technical_report.pdf _site/technical_report.pdf
           touch _site/.nojekyll
 
       - name: Setup GitHub Pages
@@ -63,3 +119,30 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  publish-release:
+    name: Publish Pre-Built Binaries & Report PDF Release
+    if: github.event_name != 'pull_request'
+    needs: [build-and-test-cpp, build-latex-pdf]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release assets
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create or update latest GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0-latest
+          name: "Poisson Solver v2.0 (Pre-Built Binaries & Technical Report PDF)"
+          make_latest: true
+          body: |
+            Automated build of **Poisson Solver (`IBMThermalPoisson`)** verified against all 475 2D & 3D unit and convergence tests.
+
+            - **Live Interactive 2D & 3D Web Solver**: https://jprakhar105.github.io/IBMThermalPoisson/
+            - **Compiled Technical Report (PDF)**: https://jprakhar105.github.io/IBMThermalPoisson/technical_report.pdf (also attached below)
+            - **Pre-Built CLI Binaries**: Ready-to-run executables for Windows (`x64`), Linux (`x64`), and macOS (`arm64`) attached below.
+          files: |
+            release-assets/*

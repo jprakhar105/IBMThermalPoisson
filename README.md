@@ -2,7 +2,10 @@
 
 A modular, header-documented **C++17 2D & 3D Finite Element Library, CLI, and Interactive CFD Web Workbench** for solving the steady-state heterogeneous **Thermal Poisson Equation** using the **Immersed Boundary Method (IBM)**, complete with Signed Distance Field (SDF) geometries, Constructive Solid Geometry (CSG), unified 2D/3D elements, SSOR-preconditioned Conjugate Gradient smoothing, and ParaView VTK export.
 
-**Live Interactive Web Demo (GitHub Pages):** [https://jprakhar105.github.io/IBMThermalPoisson/](https://jprakhar105.github.io/IBMThermalPoisson/)
+**Quick Access (No Build Required):**
+- **Live Interactive 2D & 3D Web Solver (GitHub Pages):** [https://jprakhar105.github.io/IBMThermalPoisson/](https://jprakhar105.github.io/IBMThermalPoisson/)
+- **Compiled Technical Report (PDF):** [https://jprakhar105.github.io/IBMThermalPoisson/technical_report.pdf](https://jprakhar105.github.io/IBMThermalPoisson/technical_report.pdf)
+- **Pre-Built Binaries (Windows / Linux / macOS):** [Latest GitHub Release](https://github.com/jprakhar105/IBMThermalPoisson/releases/latest)
 
 $$-\nabla \cdot \bigl(k(\mathbf{x})\,\nabla T(\mathbf{x})\bigr) = f(\mathbf{x}) \quad \text{in } \Omega \subset \mathbb{R}^d \quad (d \in \{2, 3\})$$
 
@@ -149,11 +152,7 @@ To enable it once on your repository:
 
 ## Documentation & Technical Report
 
-- **Full Report**: [docs/technical_report.tex](docs/technical_report.tex) — Complete derivations of the governing PDE, weak form, Lax–Milgram well-posedness, exact 2D/3D SDFs and CSG, isoparametric `Q1/Q2/P1/P2/H1/H2/T1` elements, 6-tet Kuhn triangulation, matrix-free SSOR-PCG symmetry proof, exact 2D circular & 3D spherical analytical solutions, CLI/API reference, and TikZ pipeline architecture.
-  Compile locally with `pdflatex` (or upload directly to Overleaf):
-  ```bash
-  cd docs && pdflatex technical_report.tex && pdflatex technical_report.tex
-  ```
+- **Compiled Technical Report (PDF)**: [View / Download `technical_report.pdf`](https://jprakhar105.github.io/IBMThermalPoisson/technical_report.pdf) — Automatically compiled from [docs/technical_report.tex](docs/technical_report.tex) by GitHub Actions on every push (and attached to the [Latest Release](https://github.com/jprakhar105/IBMThermalPoisson/releases/latest)). Covers full derivations of the governing PDE, weak form, Lax–Milgram well-posedness, exact 2D/3D SDFs and CSG, isoparametric `Q1/Q2/P1/P2/H1/H2/T1` elements, 6-tet Kuhn triangulation, matrix-free SSOR-PCG symmetry proof, exact 2D circular & 3D spherical analytical solutions, CLI/API reference, and TikZ pipeline architecture.
 - **Quick Markdown Reference**: [docs/MATHEMATICAL_FORMULATION.md](docs/MATHEMATICAL_FORMULATION.md).
 
 ## License
