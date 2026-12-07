@@ -642,6 +642,8 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 24px;
+      width: 100%;
+      min-width: 0;
     }
     .plot-stage.split {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -654,6 +656,8 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      min-width: 0;
+      width: 100%;
     }
     .plot-head {
       padding: 14px 22px;
@@ -722,11 +726,18 @@
     }
     .cutline-nav input[type="range"] { width: 120px; max-width: 100%; }
 
-    .plot-canvas-wrap { padding: 12px 14px 14px; }
+    .plot-canvas-wrap {
+      padding: 12px 14px 14px;
+      width: 100%;
+      min-width: 0;
+      overflow: hidden;
+    }
     .plot-canvas {
       width: 100%;
+      max-width: 100%;
       height: clamp(360px, 54vh, 530px);
       position: relative;
+      overflow: hidden;
     }
     .plot-canvas.profile-canvas {
       height: clamp(250px, 34vh, 310px);
@@ -777,11 +788,11 @@
     }
 
     @media (max-width: 1240px) {
-      .plot-stage.split { grid-template-columns: 1fr; }
+      .plot-stage.split { grid-template-columns: minmax(0, 1fr); }
       .brand .subtitle { display: none; }
     }
     @media (max-width: 980px) {
-      .layout { grid-template-columns: 1fr; }
+      .layout { grid-template-columns: minmax(0, 1fr); }
       aside.inspector {
         border-right: none;
         border-bottom: 1px solid var(--border);
@@ -1565,6 +1576,21 @@
       }
     }
 
+    function getPlotBox(id) {
+      const el = document.getElementById(id);
+      if (!el) return { w: 400, h: 400 };
+      const wrap = el.parentElement;
+      const frame = wrap ? wrap.parentElement : null;
+      let w = el.clientWidth;
+      if (frame && frame.clientWidth > 0) {
+        const cs = getComputedStyle(wrap);
+        const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+        w = Math.floor(frame.clientWidth - padX);
+      }
+      const h = Math.floor(el.clientHeight || 400);
+      return { w: Math.max(220, w), h: Math.max(220, h) };
+    }
+
     function resizeAllPlots() {
       if (typeof Plotly === "undefined") return;
       requestAnimationFrame(() => {
@@ -1572,7 +1598,8 @@
           ["plot-primary", "plot-secondary", "plot-profile"].forEach(id => {
             const el = document.getElementById(id);
             if (el && el.offsetParent !== null && el._fullLayout) {
-              Plotly.Plots.resize(el);
+              const box = getPlotBox(id);
+              Plotly.relayout(el, { width: box.w, height: box.h });
             }
           });
         });
@@ -2073,13 +2100,16 @@
       };
     }
 
-    function isCompactPlot() {
+    function isCompactPlot(boxWidth) {
+      if (typeof boxWidth === "number" && boxWidth > 0) {
+        return boxWidth <= 440 || window.innerWidth <= 560;
+      }
       return window.innerWidth <= 560;
     }
 
     function plotConfig(compact) {
       return {
-        responsive: true,
+        responsive: false,
         displaylogo: false,
         displayModeBar: compact ? false : "hover"
       };
@@ -2143,7 +2173,8 @@
       document.getElementById("profile-frame").style.display = "flex";
       document.getElementById("profile-title").textContent = `Line Profile (${sliceDesc})`;
 
-      const compact = isCompactPlot();
+      const box = getPlotBox("plot-profile");
+      const compact = isCompactPlot(box.w);
       const mode = state.profileMode;
       const traces = [];
 
@@ -2202,6 +2233,8 @@
       }
 
       const layout = {
+        width: box.w,
+        height: box.h,
         font: { family: FONT_FAMILY, size: compact ? 10 : 11.5, color: "#334155" },
         margin: compact
           ? { t: 16, r: mode === "both" ? 48 : 20, b: 92, l: 48 }
@@ -2299,7 +2332,14 @@
       if (summary.dim === 2) {
         sliceBar.style.display = "none";
         priFrame.style.display = "flex";
+        secFrame.style.display = "flex";
+        stage.classList.add("split");
+        cmpSwitch.style.display = "inline-flex";
         cutNav.style.display = "inline-flex";
+
+        const priBox = getPlotBox("plot-primary");
+        const priCompact = isCompactPlot(priBox.w);
+        const priAxisStyle = { ...axisStyle, tickfont: { family: FONT_FAMILY, size: priCompact ? 9.5 : 11 } };
 
         const nx = fields.x.length, ny = fields.y.length;
         const zField = reshape2D(scalarArr, nx, ny);
@@ -2330,7 +2370,7 @@
             colorscale: cmap, reversescale: revScale,
             ncontours: 36,
             contours: { coloring: "heatmap", showlines: false },
-            colorbar: makeColorbar(fieldDisplayName(fieldKey), compact)
+            colorbar: makeColorbar(fieldDisplayName(fieldKey), priCompact)
           }
         ];
 
@@ -2366,12 +2406,13 @@
         document.getElementById("primary-title").textContent =
           `Simulated ${fieldDisplayName(fieldKey)} (${summary.element})`;
         Plotly.react("plot-primary", traces, {
-          autosize: true,
-          font: { family: FONT_FAMILY, size: compact ? 10 : 11.5, color: "#334155" },
-          margin: make2DMargin(compact),
+          width: priBox.w,
+          height: priBox.h,
+          font: { family: FONT_FAMILY, size: priCompact ? 10 : 11.5, color: "#334155" },
+          margin: make2DMargin(priCompact),
           paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
-          ...make2DAxes("x", "y", axisStyle, compact)
-        }, plotConfig(compact));
+          ...make2DAxes("x", "y", priAxisStyle, priCompact)
+        }, plotConfig(priCompact));
 
         const zFlux = reshape2D(state.derived.FluxMag, nx, ny);
         const exactRow = fields.has_exact ? reshape2D(fields.T_Exact, nx, ny)[jCut] : null;
@@ -2381,9 +2422,9 @@
         );
 
         // Right 2D Panel: Exact Solution / Object Cutaway / Difference Map
-        stage.classList.add("split");
-        secFrame.style.display = "flex";
-        cmpSwitch.style.display = "inline-flex";
+        const secBox = getPlotBox("plot-secondary");
+        const secCompact = isCompactPlot(secBox.w);
+        const secAxisStyle = { ...axisStyle, tickfont: { family: FONT_FAMILY, size: secCompact ? 9.5 : 11 } };
 
         const hasExact = fields.has_exact && fieldKey === "T_FEM";
         document.getElementById("cmp-exact").style.display = hasExact ? "inline-block" : "none";
@@ -2403,7 +2444,7 @@
             type: "contour", x: fields.x, y: fields.y, z: zExact,
             zmin: zMin, zmax: zMax, colorscale: cmap, reversescale: revScale,
             ncontours: 36, contours: { coloring: "heatmap", showlines: false },
-            colorbar: makeColorbar("Exact T", compact)
+            colorbar: makeColorbar("Exact T", secCompact)
           });
           if (showIso) {
             secTraces.push({
@@ -2418,7 +2459,7 @@
           secTraces.push({
             type: "contour", x: fields.x, y: fields.y, z: reshape2D(fields.AbsError, nx, ny),
             colorscale: "Inferno", contours: { coloring: "heatmap", showlines: false },
-            colorbar: makeColorbar("|Sim - Exact|", compact)
+            colorbar: makeColorbar("|Sim - Exact|", secCompact)
           });
         } else {
           // 2D Object Cutaway: muted surrounding fluid + full-color isolated solid interior
@@ -2443,7 +2484,7 @@
               colorscale: cmap, reversescale: revScale,
               ncontours: 28,
               contours: { coloring: "heatmap", showlines: false },
-              colorbar: makeColorbar(`Object ${fieldDisplayName(fieldKey)}`, compact)
+              colorbar: makeColorbar(`Object ${fieldDisplayName(fieldKey)}`, secCompact)
             }
           );
           if (showIso) {
@@ -2469,12 +2510,13 @@
         }
 
         Plotly.react("plot-secondary", secTraces, {
-          autosize: true,
-          font: { family: FONT_FAMILY, size: compact ? 10 : 11.5, color: "#334155" },
-          margin: make2DMargin(compact),
+          width: secBox.w,
+          height: secBox.h,
+          font: { family: FONT_FAMILY, size: secCompact ? 10 : 11.5, color: "#334155" },
+          margin: make2DMargin(secCompact),
           paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
-          ...make2DAxes("x", "y", axisStyle, compact)
-        }, plotConfig(compact));
+          ...make2DAxes("x", "y", secAxisStyle, secCompact)
+        }, plotConfig(secCompact));
 
         resizeAllPlots();
       } else {
@@ -2504,6 +2546,10 @@
         const vLabel = axis === "z" ? "y" : "z";
 
         if (isSplit) {
+          const slBox = getPlotBox("plot-primary");
+          const slCompact = isCompactPlot(slBox.w);
+          const slAxisStyle = { ...axisStyle, tickfont: { family: FONT_FAMILY, size: slCompact ? 9.5 : 11 } };
+
           const quSrc = axis === "x" ? state.derived.qy : state.derived.qx;
           const qvSrc = axis === "z" ? state.derived.qy : state.derived.qz;
           const quSlice = extractSlice3D(quSrc, nx, ny, nz, axis, sIdx);
@@ -2514,7 +2560,7 @@
               type: "contour", x: uAxis, y: vAxis, z: sliceField,
               colorscale: cmap, reversescale: revScale, ncontours: 32,
               contours: { coloring: "heatmap", showlines: false },
-              colorbar: makeColorbar(fieldDisplayName(fieldKey), compact)
+              colorbar: makeColorbar(fieldDisplayName(fieldKey), slCompact)
             }
           ];
           if (showIso) {
@@ -2540,12 +2586,13 @@
           document.getElementById("primary-title").textContent =
             `Cross-Section (${uLabel}${vLabel} at ${axis} = ${coordVal.toFixed(2)})`;
           Plotly.react("plot-primary", sliceTraces, {
-            autosize: true,
-            font: { family: FONT_FAMILY, size: compact ? 10 : 11.5, color: "#334155" },
-            margin: make2DMargin(compact),
+            width: slBox.w,
+            height: slBox.h,
+            font: { family: FONT_FAMILY, size: slCompact ? 10 : 11.5, color: "#334155" },
+            margin: make2DMargin(slCompact),
             paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
-            ...make2DAxes(uLabel, vLabel, axisStyle, compact)
-          }, plotConfig(compact));
+            ...make2DAxes(uLabel, vLabel, slAxisStyle, slCompact)
+          }, plotConfig(slCompact));
         }
 
         // Render Centerline Profile along the active 3D slice midpoint
@@ -2559,6 +2606,8 @@
 
         if (sliceOnly) return;
 
+        const box3d = getPlotBox("plot-secondary");
+        const compact3d = isCompactPlot(box3d.w);
         const mode3d = document.getElementById("mode-3d").value;
         const clip3d = document.getElementById("clip-3d").checked;
         const traces3d = [];
@@ -2570,7 +2619,7 @@
             x: fields.x, y: fields.y, z: fields.y.map(() => fields.x.map(() => fields.z[izMid])),
             surfacecolor: extractSlice3D(scalarArr, nx, ny, nz, "z", izMid),
             colorscale: cmap, reversescale: revScale, opacity: 0.92,
-            colorbar: makeColorbar(fieldDisplayName(fieldKey), compact, true)
+            colorbar: makeColorbar(fieldDisplayName(fieldKey), compact3d, true)
           });
           traces3d.push({
             type: "surface",
@@ -2608,7 +2657,7 @@
               surface: { count: 16, fill: 0.92 },
               colorscale: cmap, reversescale: revScale,
               caps: { x: { show: true }, y: { show: true }, z: { show: true } },
-              colorbar: makeColorbar(fieldDisplayName(fieldKey), compact, true),
+              colorbar: makeColorbar(fieldDisplayName(fieldKey), compact3d, true),
               lighting: { ambient: 0.72, diffuse: 0.65, specular: 0.25 }
             });
           } else {
@@ -2617,7 +2666,7 @@
               surface: { count: 7, fill: 0.95 }, opacity: 0.50,
               colorscale: cmap, reversescale: revScale,
               caps: { x: { show: true }, y: { show: true }, z: { show: true } },
-              colorbar: makeColorbar(fieldDisplayName(fieldKey), compact, true),
+              colorbar: makeColorbar(fieldDisplayName(fieldKey), compact3d, true),
               lighting: { ambient: 0.68, diffuse: 0.75, specular: 0.35 }
             });
           }
@@ -2650,12 +2699,13 @@
         });
 
         Plotly.react("plot-secondary", traces3d, {
-          autosize: true,
-          font: { family: FONT_FAMILY, size: compact ? 9.5 : 11, color: "#334155" },
-          margin: compact ? { t: 8, r: 10, b: 84, l: 10 } : { t: 12, r: 12, b: 12, l: 12 },
+          width: box3d.w,
+          height: box3d.h,
+          font: { family: FONT_FAMILY, size: compact3d ? 9.5 : 11, color: "#334155" },
+          margin: compact3d ? { t: 8, r: 10, b: 84, l: 10 } : { t: 12, r: 12, b: 12, l: 12 },
           paper_bgcolor: "#ffffff",
           scene: {
-            domain: compact ? { x: [0, 1], y: [0.06, 1] } : { x: [0, 1], y: [0, 1] },
+            domain: compact3d ? { x: [0, 1], y: [0.06, 1] } : { x: [0, 1], y: [0, 1] },
             aspectmode: "manual",
             aspectratio: { x: 1, y: 1, z: 1 },
             bgcolor: "#ffffff",
@@ -2667,7 +2717,7 @@
             yaxis: axis3d("y"),
             zaxis: axis3d("z")
           }
-        }, plotConfig(compact));
+        }, plotConfig(compact3d));
 
         resizeAllPlots();
       }
@@ -2824,27 +2874,41 @@
         : !panel.classList.contains("mobile-collapsed");
       panel.classList.toggle("mobile-collapsed", collapsed);
       btn.textContent = collapsed ? "Show Controls" : "Hide Controls";
-      resizeAllPlots();
+      if (state.lastResult) {
+        requestAnimationFrame(() => requestAnimationFrame(() => renderPlots()));
+      }
     }
 
     let resizeTimer = null;
-    let lastCompactMode = isCompactPlot();
-    function schedulePlotResize() {
+    let lastStageWidth = 0;
+    let lastWinHeight = window.innerHeight;
+    function schedulePlotResize(force = false) {
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        const nowCompact = isCompactPlot();
-        if (nowCompact !== lastCompactMode) {
-          lastCompactMode = nowCompact;
-          if (state.lastResult) renderPlots();
+        if (window.innerWidth > 980) {
+          const panel = document.getElementById("inspector-panel");
+          if (panel && panel.classList.contains("mobile-collapsed")) {
+            panel.classList.remove("mobile-collapsed");
+          }
+        }
+        const stageEl = document.querySelector("main.stage");
+        const curW = stageEl ? Math.floor(stageEl.clientWidth) : window.innerWidth;
+        const curH = window.innerHeight;
+        if (!force && Math.abs(curW - lastStageWidth) < 4 && Math.abs(curH - lastWinHeight) < 24) {
           return;
         }
-        resizeAllPlots();
-      }, 120);
+        lastStageWidth = curW;
+        lastWinHeight = curH;
+        if (state.lastResult) {
+          requestAnimationFrame(() => renderPlots());
+        }
+      }, 110);
     }
-    window.addEventListener("resize", schedulePlotResize);
+    window.addEventListener("resize", () => schedulePlotResize(false));
+    window.addEventListener("orientationchange", () => setTimeout(() => schedulePlotResize(true), 180));
     if (typeof ResizeObserver !== "undefined") {
-      const stageEl = document.getElementById("plot-stage");
-      if (stageEl) new ResizeObserver(schedulePlotResize).observe(stageEl);
+      const mainStage = document.querySelector("main.stage");
+      if (mainStage) new ResizeObserver(() => schedulePlotResize(false)).observe(mainStage);
     }
 
     if (window.innerWidth <= 768) {
