@@ -88,7 +88,7 @@ jobs:
           path: dist/ibm_thermal_cli-macos-arm64
 
   build-latex-pdf:
-    name: Compile LaTeX Technical Report (PDF)
+    name: Compile LaTeX Report & Stage Site
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -108,6 +108,26 @@ jobs:
           name: technical-report-pdf
           path: docs/technical_report.pdf
 
+      - name: Stage static GitHub Pages site
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p _site
+          cp gui/static/index.html _site/index.html
+          cp gui/static/fem_engine.js _site/fem_engine.js
+          cp docs/technical_report.pdf _site/technical_report.pdf
+          touch _site/.nojekyll
+          ls -la _site
+
+      - name: Setup GitHub Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./_site"
+
   deploy-pages:
     name: Deploy Web Workbench & PDF to GitHub Pages
     if: github.event_name != 'pull_request'
@@ -118,31 +138,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Download compiled PDF
-        uses: actions/download-artifact@v4
-        with:
-          name: technical-report-pdf
-          path: _pdf
-
-      - name: Stage static GitHub Pages site
-        run: |
-          mkdir -p _site
-          cp gui/static/index.html _site/index.html
-          cp gui/static/fem_engine.js _site/fem_engine.js
-          cp _pdf/technical_report.pdf _site/technical_report.pdf
-          touch _site/.nojekyll
-
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: "_site"
-
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
