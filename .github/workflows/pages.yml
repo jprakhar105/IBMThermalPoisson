@@ -14,12 +14,13 @@ permissions:
 
 concurrency:
   group: "pages-and-release"
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-and-test-cpp:
     name: C++17 Build & Tests (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -32,10 +33,6 @@ jobs:
             label: windows-x64
             bin_src: build/Release/ibm_thermal_cli.exe
             bin_out: ibm_thermal_cli-windows-x64.exe
-          - os: macos-latest
-            label: macos-arm64
-            bin_src: build/ibm_thermal_cli
-            bin_out: ibm_thermal_cli-macos-arm64
 
     steps:
       - name: Checkout repository
@@ -62,9 +59,38 @@ jobs:
           name: cli-${{ matrix.label }}
           path: dist/${{ matrix.bin_out }}
 
+  build-macos:
+    name: C++17 Build & Tests (macos-arm64)
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build library, CLI, example, and tests
+        run: cmake --build build --config Release --parallel
+
+      - name: Run 2D & 3D verification test suite
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package pre-built binary
+        run: |
+          mkdir -p dist
+          cp build/ibm_thermal_cli dist/ibm_thermal_cli-macos-arm64
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-macos-arm64
+          path: dist/ibm_thermal_cli-macos-arm64
+
   build-latex-pdf:
     name: Compile LaTeX Technical Report (PDF)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -85,8 +111,9 @@ jobs:
   deploy-pages:
     name: Deploy Web Workbench & PDF to GitHub Pages
     if: github.event_name != 'pull_request'
-    needs: [build-and-test-cpp, build-latex-pdf]
+    needs: [build-latex-pdf]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -125,12 +152,25 @@ jobs:
     if: github.event_name != 'pull_request'
     needs: [build-and-test-cpp, build-latex-pdf]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Download all release assets
+      - name: Download Linux binary
         uses: actions/download-artifact@v4
         with:
+          name: cli-linux-x64
           path: release-assets
-          merge-multiple: true
+
+      - name: Download Windows binary
+        uses: actions/download-artifact@v4
+        with:
+          name: cli-windows-x64
+          path: release-assets
+
+      - name: Download compiled PDF
+        uses: actions/download-artifact@v4
+        with:
+          name: technical-report-pdf
+          path: release-assets
 
       - name: Create or update latest GitHub Release
         uses: softprops/action-gh-release@v2
@@ -146,3 +186,23 @@ jobs:
             - **Pre-Built CLI Binaries**: Ready-to-run executables for Windows (`x64`), Linux (`x64`), and macOS (`arm64`) attached below.
           files: |
             release-assets/*
+
+  attach-macos-release:
+    name: Attach macOS Binary to Release
+    if: github.event_name != 'pull_request'
+    needs: [publish-release, build-macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download macOS binary
+        uses: actions/download-artifact@v4
+        with:
+          name: cli-macos-arm64
+          path: macos-assets
+
+      - name: Upload macOS binary to latest GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0-latest
+          files: |
+            macos-assets/*
