@@ -149,7 +149,7 @@ To enable it once on your repository:
 
 ## Documentation & Technical Report
 
-- **Full Publication-Grade LaTeX Report**: [docs/technical_report.tex](docs/technical_report.tex) — Complete derivations of the governing PDE, weak form, Lax–Milgram well-posedness, exact 2D/3D SDFs and CSG, isoparametric `Q1/Q2/P1/P2/H1/H2/T1` elements, 6-tet Kuhn triangulation, matrix-free SSOR-PCG symmetry proof, exact 2D circular & 3D spherical analytical solutions, CLI/API reference, and TikZ pipeline architecture.
+- **Full Report**: [docs/technical_report.tex](docs/technical_report.tex) — Complete derivations of the governing PDE, weak form, Lax–Milgram well-posedness, exact 2D/3D SDFs and CSG, isoparametric `Q1/Q2/P1/P2/H1/H2/T1` elements, 6-tet Kuhn triangulation, matrix-free SSOR-PCG symmetry proof, exact 2D circular & 3D spherical analytical solutions, CLI/API reference, and TikZ pipeline architecture.
   Compile locally with `pdflatex` (or upload directly to Overleaf):
   ```bash
   cd docs && pdflatex technical_report.tex && pdflatex technical_report.tex
