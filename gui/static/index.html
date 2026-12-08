@@ -2100,6 +2100,13 @@
       };
     }
 
+    const plotCompactState = {};
+    const HOVER_STYLE = {
+      bgcolor: "#0f172a",
+      bordercolor: "#0f172a",
+      font: { family: FONT_FAMILY, size: 11.5, color: "#f8fafc" }
+    };
+
     function isCompactPlot(boxWidth) {
       if (typeof boxWidth === "number" && boxWidth > 0) {
         return boxWidth <= 440 || window.innerWidth <= 560;
@@ -2115,56 +2122,95 @@
       };
     }
 
+    function renderPlotlyClean(id, traces, layout, compact) {
+      // Purge whenever switching compact <-> desktop so Plotly never leaves ghost colorbar SVGs
+      if (plotCompactState[id] !== undefined && plotCompactState[id] !== compact) {
+        Plotly.purge(id);
+      }
+      plotCompactState[id] = compact;
+      Plotly.react(id, traces, layout, plotConfig(compact));
+    }
+
     function makeColorbar(titleText, compact, is3D = false) {
       if (compact) {
         return {
           orientation: "h",
           x: 0.5,
           xanchor: "center",
-          y: is3D ? -0.04 : -0.22,
+          y: is3D ? -0.02 : -0.21,
           yanchor: "top",
-          thickness: 10,
-          len: 0.80,
+          thickness: 11,
+          len: 0.82,
           xpad: 0,
-          ypad: 4,
-          outlinecolor: "#d5dde8",
-          outlinewidth: 1,
-          tickfont: { family: FONT_FAMILY, size: 9.5 },
-          title: { text: titleText, side: "bottom", font: { family: FONT_FAMILY, size: 10 } }
+          ypad: 2,
+          outlinewidth: 0,
+          ticks: "outside",
+          ticklen: 4,
+          tickcolor: "#94a3b8",
+          tickfont: { family: FONT_FAMILY, size: 10, color: "#475569" },
+          title: {
+            text: titleText,
+            side: "top",
+            font: { family: FONT_FAMILY, size: 11, color: "#1e293b", weight: 600 }
+          }
         };
       }
       return {
-        title: { text: titleText, side: "right", font: { family: FONT_FAMILY, size: 11 } },
-        thickness: 13,
-        len: 0.88,
-        outlinecolor: "#d5dde8",
-        outlinewidth: 1
+        orientation: "v",
+        x: 1.02,
+        xanchor: "left",
+        y: 0.5,
+        yanchor: "middle",
+        thickness: 12,
+        len: 0.80,
+        outlinewidth: 0,
+        ticks: "outside",
+        ticklen: 4,
+        tickcolor: "#94a3b8",
+        tickfont: { family: FONT_FAMILY, size: 10.5, color: "#475569" },
+        title: {
+          text: titleText,
+          side: "right",
+          font: { family: FONT_FAMILY, size: 11.5, color: "#1e293b", weight: 600 }
+        }
       };
     }
 
     function make2DMargin(compact) {
       return compact
-        ? { t: 14, r: 44, b: 106, l: 44 }
-        : { t: 16, r: 74, b: 48, l: 56 };
+        ? { t: 14, r: 30, b: 96, l: 48 }
+        : { t: 18, r: 92, b: 54, l: 62 };
     }
 
     function make2DAxes(xTitle, yTitle, axisStyle, compact) {
+      const titleFont = { family: FONT_FAMILY, size: compact ? 11 : 12, color: "#1e293b", weight: 600 };
+      const tickFont = { family: FONT_FAMILY, size: compact ? 10 : 11, color: "#475569" };
+      const shared = {
+        ...axisStyle,
+        dtick: 0.5,
+        ticks: "outside",
+        ticklen: 4,
+        tickwidth: 1,
+        tickcolor: "#cbd5e1",
+        tickfont: tickFont,
+        linecolor: "#cbd5e1",
+        linewidth: 1.2,
+        mirror: true,
+        constrain: "domain",
+        constraintoward: "center"
+      };
       return {
         xaxis: {
-          title: { text: xTitle, standoff: compact ? 6 : 8 },
+          title: { text: `Position ${xTitle}`, standoff: compact ? 6 : 10, font: titleFont },
           range: [-1, 1],
-          constrain: "domain",
-          constraintoward: "center",
-          ...axisStyle
+          ...shared
         },
         yaxis: {
-          title: { text: yTitle, standoff: compact ? 4 : 8 },
+          title: { text: `Position ${yTitle}`, standoff: compact ? 6 : 10, font: titleFont },
           range: [-1, 1],
           scaleanchor: "x",
           scaleratio: 1,
-          constrain: "domain",
-          constraintoward: "center",
-          ...axisStyle
+          ...shared
         }
       };
     }
@@ -2224,43 +2270,56 @@
           });
           if (!compact || (segEnd - segStart) >= 0.45) {
             annotations.push({
-              x: 0.5 * (segStart + segEnd), y: 0.96, xref: "x", yref: "paper",
+              x: 0.5 * (segStart + segEnd), y: 0.94, xref: "x", yref: "paper",
               text: compact ? "Object" : "Inside Object", showarrow: false,
-              font: { family: FONT_FAMILY, size: compact ? 9.5 : 10.5, color: "#334155", weight: 600 }
+              bgcolor: "rgba(255, 255, 255, 0.85)",
+              bordercolor: "#e2e8f0",
+              borderwidth: 1,
+              borderpad: 3,
+              font: { family: FONT_FAMILY, size: compact ? 9.5 : 10.5, color: "#1e293b", weight: 600 }
             });
           }
         }
       }
 
+      const titleFont = { family: FONT_FAMILY, size: compact ? 11 : 12, color: "#1e293b", weight: 600 };
+      const tickFont = { family: FONT_FAMILY, size: compact ? 10 : 11, color: "#475569" };
       const layout = {
         width: box.w,
         height: box.h,
         font: { family: FONT_FAMILY, size: compact ? 10 : 11.5, color: "#334155" },
         margin: compact
-          ? { t: 16, r: mode === "both" ? 48 : 20, b: 92, l: 48 }
-          : { t: 36, r: mode === "both" ? 72 : 28, b: 48, l: 66 },
+          ? { t: 16, r: mode === "both" ? 48 : 20, b: 92, l: 50 }
+          : { t: 40, r: mode === "both" ? 74 : 28, b: 52, l: 68 },
         paper_bgcolor: "#ffffff",
         plot_bgcolor: "#ffffff",
         hovermode: "x unified",
+        hoverlabel: HOVER_STYLE,
         shapes,
         annotations,
         legend: compact
-          ? { orientation: "h", x: 0.5, xanchor: "center", y: -0.32, yanchor: "top", font: { size: 10 } }
-          : { orientation: "h", x: 0, y: 1.16, font: { size: 11.5 } },
-        xaxis: { title: { text: uLabel, standoff: compact ? 6 : 10 }, gridcolor: "#eef2f6", linecolor: "#cbd5e1", mirror: true, automargin: true },
+          ? { orientation: "h", x: 0.5, xanchor: "center", y: -0.30, yanchor: "top", font: { family: FONT_FAMILY, size: 10, color: "#334155" } }
+          : { orientation: "h", x: 0, y: 1.15, font: { family: FONT_FAMILY, size: 11.5, color: "#334155" } },
+        xaxis: {
+          title: { text: `Position ${uLabel}`, standoff: compact ? 6 : 10, font: titleFont },
+          dtick: 0.5, ticks: "outside", ticklen: 4, tickcolor: "#cbd5e1", tickfont: tickFont,
+          gridcolor: "#eef2f6", linecolor: "#cbd5e1", mirror: true, automargin: true
+        },
         yaxis: {
-          title: { text: mode === "flux" ? (compact ? "|q|" : "Heat Flow Speed |q|") : (compact ? "Temp T" : "Temperature T") },
+          title: { text: mode === "flux" ? (compact ? "|q|" : "Heat Flow Speed |q|") : (compact ? "Temp T" : "Temperature T"), font: titleFont },
+          ticks: "outside", ticklen: 4, tickcolor: "#cbd5e1", tickfont: tickFont,
           gridcolor: "#eef2f6", linecolor: "#cbd5e1", automargin: true
         }
       };
       if (mode === "both") {
         layout.yaxis2 = {
-          title: { text: compact ? "|q|" : "Heat Flow |q|", font: { color: "#dc2626" } },
+          title: { text: compact ? "|q|" : "Heat Flow |q|", font: { ...titleFont, color: "#dc2626" } },
+          ticks: "outside", ticklen: 4, tickcolor: "#cbd5e1", tickfont: tickFont,
           overlaying: "y", side: "right", showgrid: false, linecolor: "#cbd5e1", automargin: true
         };
       }
 
-      Plotly.react("plot-profile", traces, layout, plotConfig(compact));
+      renderPlotlyClean("plot-profile", traces, layout, compact);
     }
 
     function updateSliceRange() {
@@ -2326,6 +2385,9 @@
         Plotly.purge("plot-primary");
         Plotly.purge("plot-secondary");
         Plotly.purge("plot-profile");
+        delete plotCompactState["plot-primary"];
+        delete plotCompactState["plot-secondary"];
+        delete plotCompactState["plot-profile"];
       }
       lastRenderedDim = summary.dim;
 
@@ -2370,6 +2432,8 @@
             colorscale: cmap, reversescale: revScale,
             ncontours: 36,
             contours: { coloring: "heatmap", showlines: false },
+            showlegend: false,
+            hovertemplate: `x: %{x:.2f}<br>y: %{y:.2f}<br>${fieldDisplayName(fieldKey)}: %{z:.4f}<extra></extra>`,
             colorbar: makeColorbar(fieldDisplayName(fieldKey), priCompact)
           }
         ];
@@ -2379,7 +2443,7 @@
             type: "contour", x: fields.x, y: fields.y, z: zTemp,
             ncontours: 18, contours: { coloring: "none", showlabels: false },
             line: { color: isoColor, width: 0.95, smoothing: 1.0 },
-            showscale: false, hoverinfo: "skip"
+            showscale: false, showlegend: false, hoverinfo: "skip"
           });
         }
         if (showStream) traces.push(...buildStreamlineTraces(fields.x, fields.y, qu, qv, isDarkMap));
@@ -2389,8 +2453,8 @@
         }
         if (showBnd && gridCrossesZero(zSdf)) {
           traces.push(
-            { type: "contour", x: fields.x, y: fields.y, z: zSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: "rgba(255,255,255,0.92)", width: 4.4, smoothing: 1.0 }, showscale: false, hoverinfo: "skip" },
-            { type: "contour", x: fields.x, y: fields.y, z: zSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: "#0f172a", width: 2.1, smoothing: 1.0 }, showscale: false, hoverinfo: "skip" }
+            { type: "contour", x: fields.x, y: fields.y, z: zSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: "rgba(255,255,255,0.92)", width: 4.4, smoothing: 1.0 }, showscale: false, showlegend: false, hoverinfo: "skip" },
+            { type: "contour", x: fields.x, y: fields.y, z: zSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: "#0f172a", width: 2.1, smoothing: 1.0 }, showscale: false, showlegend: false, hoverinfo: "skip" }
           );
         }
 
@@ -2405,14 +2469,16 @@
 
         document.getElementById("primary-title").textContent =
           `Simulated ${fieldDisplayName(fieldKey)} (${summary.element})`;
-        Plotly.react("plot-primary", traces, {
+        renderPlotlyClean("plot-primary", traces, {
           width: priBox.w,
           height: priBox.h,
+          showlegend: false,
+          hoverlabel: HOVER_STYLE,
           font: { family: FONT_FAMILY, size: priCompact ? 10 : 11.5, color: "#334155" },
           margin: make2DMargin(priCompact),
           paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
           ...make2DAxes("x", "y", priAxisStyle, priCompact)
-        }, plotConfig(priCompact));
+        }, priCompact);
 
         const zFlux = reshape2D(state.derived.FluxMag, nx, ny);
         const exactRow = fields.has_exact ? reshape2D(fields.T_Exact, nx, ny)[jCut] : null;
@@ -2444,6 +2510,8 @@
             type: "contour", x: fields.x, y: fields.y, z: zExact,
             zmin: zMin, zmax: zMax, colorscale: cmap, reversescale: revScale,
             ncontours: 36, contours: { coloring: "heatmap", showlines: false },
+            showlegend: false,
+            hovertemplate: "x: %{x:.2f}<br>y: %{y:.2f}<br>Exact T: %{z:.4f}<extra></extra>",
             colorbar: makeColorbar("Exact T", secCompact)
           });
           if (showIso) {
@@ -2451,7 +2519,7 @@
               type: "contour", x: fields.x, y: fields.y, z: zExact,
               ncontours: 18, contours: { coloring: "none", showlabels: false },
               line: { color: isoColor, width: 0.95, smoothing: 1.0 },
-              showscale: false, hoverinfo: "skip"
+              showscale: false, showlegend: false, hoverinfo: "skip"
             });
           }
         } else if (activeCmp === "error" && hasExact) {
@@ -2459,6 +2527,8 @@
           secTraces.push({
             type: "contour", x: fields.x, y: fields.y, z: reshape2D(fields.AbsError, nx, ny),
             colorscale: "Inferno", contours: { coloring: "heatmap", showlines: false },
+            showlegend: false,
+            hovertemplate: "x: %{x:.2f}<br>y: %{y:.2f}<br>|Sim - Exact|: %{z:.5f}<extra></extra>",
             colorbar: makeColorbar("|Sim - Exact|", secCompact)
           });
         } else {
@@ -2476,7 +2546,7 @@
               ncontours: 18,
               contours: { coloring: "heatmap", showlines: true },
               line: { color: "rgba(100, 116, 139, 0.28)", width: 0.8 },
-              showscale: false, hoverinfo: "skip"
+              showscale: false, showlegend: false, hoverinfo: "skip"
             },
             {
               type: "contour", x: fields.x, y: fields.y, z: zObjOnly,
@@ -2484,6 +2554,8 @@
               colorscale: cmap, reversescale: revScale,
               ncontours: 28,
               contours: { coloring: "heatmap", showlines: false },
+              showlegend: false,
+              hovertemplate: `x: %{x:.2f}<br>y: %{y:.2f}<br>Object ${fieldDisplayName(fieldKey)}: %{z:.4f}<extra></extra>`,
               colorbar: makeColorbar(`Object ${fieldDisplayName(fieldKey)}`, secCompact)
             }
           );
@@ -2495,7 +2567,7 @@
               type: "contour", x: fields.x, y: fields.y, z: zObjIso,
               ncontours: 16, contours: { coloring: "none", showlabels: false },
               line: { color: "rgba(15, 23, 42, 0.38)", width: 1.0, smoothing: 1.0 },
-              showscale: false, hoverinfo: "skip"
+              showscale: false, showlegend: false, hoverinfo: "skip"
             });
           }
         }
@@ -2504,19 +2576,21 @@
           const haloCol = activeCmp === "error" ? "rgba(15,23,42,0.55)" : "rgba(255,255,255,0.95)";
           const lineCol = activeCmp === "error" ? "#38bdf8" : "#0f172a";
           secTraces.push(
-            { type: "contour", x: fields.x, y: fields.y, z: zSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: haloCol, width: 4.4, smoothing: 1.0 }, showscale: false, hoverinfo: "skip" },
-            { type: "contour", x: fields.x, y: fields.y, z: zSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: lineCol, width: 2.2, smoothing: 1.0 }, showscale: false, hoverinfo: "skip" }
+            { type: "contour", x: fields.x, y: fields.y, z: zSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: haloCol, width: 4.4, smoothing: 1.0 }, showscale: false, showlegend: false, hoverinfo: "skip" },
+            { type: "contour", x: fields.x, y: fields.y, z: zSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: lineCol, width: 2.2, smoothing: 1.0 }, showscale: false, showlegend: false, hoverinfo: "skip" }
           );
         }
 
-        Plotly.react("plot-secondary", secTraces, {
+        renderPlotlyClean("plot-secondary", secTraces, {
           width: secBox.w,
           height: secBox.h,
+          showlegend: false,
+          hoverlabel: HOVER_STYLE,
           font: { family: FONT_FAMILY, size: secCompact ? 10 : 11.5, color: "#334155" },
           margin: make2DMargin(secCompact),
           paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
           ...make2DAxes("x", "y", secAxisStyle, secCompact)
-        }, plotConfig(secCompact));
+        }, secCompact);
 
         resizeAllPlots();
       } else {
@@ -2560,6 +2634,8 @@
               type: "contour", x: uAxis, y: vAxis, z: sliceField,
               colorscale: cmap, reversescale: revScale, ncontours: 32,
               contours: { coloring: "heatmap", showlines: false },
+              showlegend: false,
+              hovertemplate: `${uLabel}: %{x:.2f}<br>${vLabel}: %{y:.2f}<br>${fieldDisplayName(fieldKey)}: %{z:.4f}<extra></extra>`,
               colorbar: makeColorbar(fieldDisplayName(fieldKey), slCompact)
             }
           ];
@@ -2568,7 +2644,7 @@
               type: "contour", x: uAxis, y: vAxis, z: sliceTemp,
               ncontours: 16, contours: { coloring: "none", showlabels: false },
               line: { color: isoColor, width: 0.95, smoothing: 1.0 },
-              showscale: false, hoverinfo: "skip"
+              showscale: false, showlegend: false, hoverinfo: "skip"
             });
           }
           if (showStream) sliceTraces.push(...buildStreamlineTraces(uAxis, vAxis, quSlice, qvSlice, isDarkMap));
@@ -2578,21 +2654,23 @@
           }
           if (showBnd && gridCrossesZero(sliceSdf)) {
             sliceTraces.push(
-              { type: "contour", x: uAxis, y: vAxis, z: sliceSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: "rgba(255,255,255,0.92)", width: 4.2, smoothing: 1.0 }, showscale: false, hoverinfo: "skip" },
-              { type: "contour", x: uAxis, y: vAxis, z: sliceSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: "#0f172a", width: 2.0, smoothing: 1.0 }, showscale: false, hoverinfo: "skip" }
+              { type: "contour", x: uAxis, y: vAxis, z: sliceSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: "rgba(255,255,255,0.92)", width: 4.2, smoothing: 1.0 }, showscale: false, showlegend: false, hoverinfo: "skip" },
+              { type: "contour", x: uAxis, y: vAxis, z: sliceSdf, contours: { start: 0, end: 0, size: 1, coloring: "none" }, line: { color: "#0f172a", width: 2.0, smoothing: 1.0 }, showscale: false, showlegend: false, hoverinfo: "skip" }
             );
           }
 
           document.getElementById("primary-title").textContent =
             `Cross-Section (${uLabel}${vLabel} at ${axis} = ${coordVal.toFixed(2)})`;
-          Plotly.react("plot-primary", sliceTraces, {
+          renderPlotlyClean("plot-primary", sliceTraces, {
             width: slBox.w,
             height: slBox.h,
+            showlegend: false,
+            hoverlabel: HOVER_STYLE,
             font: { family: FONT_FAMILY, size: slCompact ? 10 : 11.5, color: "#334155" },
             margin: make2DMargin(slCompact),
             paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
             ...make2DAxes(uLabel, vLabel, slAxisStyle, slCompact)
-          }, plotConfig(slCompact));
+          }, slCompact);
         }
 
         // Render Centerline Profile along the active 3D slice midpoint
@@ -2689,20 +2767,24 @@
 
         // Lock all 3 axes to [-1, 1] with manual 1:1:1 aspect and centered camera
         const axis3d = (title) => ({
-          title,
+          title: { text: `Position ${title}`, font: { family: FONT_FAMILY, size: compact3d ? 10 : 11.5, color: "#1e293b", weight: 600 } },
           autorange: false,
           range: [-1, 1],
+          dtick: 0.5,
+          tickfont: { family: FONT_FAMILY, size: compact3d ? 9 : 10, color: "#475569" },
           gridcolor: "#d5dde8",
           backgroundcolor: "#f8fafc",
           showbackground: true,
           zerolinecolor: "#94a3b8"
         });
 
-        Plotly.react("plot-secondary", traces3d, {
+        renderPlotlyClean("plot-secondary", traces3d, {
           width: box3d.w,
           height: box3d.h,
+          showlegend: false,
+          hoverlabel: HOVER_STYLE,
           font: { family: FONT_FAMILY, size: compact3d ? 9.5 : 11, color: "#334155" },
-          margin: compact3d ? { t: 8, r: 10, b: 84, l: 10 } : { t: 12, r: 12, b: 12, l: 12 },
+          margin: compact3d ? { t: 8, r: 10, b: 84, l: 10 } : { t: 12, r: 92, b: 12, l: 12 },
           paper_bgcolor: "#ffffff",
           scene: {
             domain: compact3d ? { x: [0, 1], y: [0.06, 1] } : { x: [0, 1], y: [0, 1] },
@@ -2717,7 +2799,7 @@
             yaxis: axis3d("y"),
             zaxis: axis3d("z")
           }
-        }, plotConfig(compact3d));
+        }, compact3d);
 
         resizeAllPlots();
       }
