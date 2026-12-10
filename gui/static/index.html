@@ -961,8 +961,8 @@
         <div class="placement-box">
           <svg id="placement-svg" class="placement-svg" viewBox="-1.05 -1.05 2.1 2.1" aria-label="Object position inside the fluid"></svg>
           <div class="placement-meta">
-            <span class="placement-title">Fluid Region [-1, 1]</span>
-            <span id="placement-readout">Center (0.00, 0.00), Size 0.50</span>
+            <span class="placement-title">Fluid Region [-1, 1] m</span>
+            <span id="placement-readout">Center (0.00, 0.00) m, Radius 0.50 m</span>
             <span>Adjust where the solid object sits inside the surrounding fluid.</span>
             <button class="reset-link" type="button" onclick="resetPlacement()">Center on origin</button>
           </div>
@@ -982,15 +982,15 @@
           <div class="two-col">
             <div class="slider-field">
               <div class="slider-top">
-                <span>Center X</span>
-                <span class="slider-val" id="val-cx">0.00</span>
+                <span>Center X (m)</span>
+                <span class="slider-val" id="val-cx">0.00 m</span>
               </div>
               <input id="cx" type="range" min="-0.55" max="0.55" step="0.05" value="0.00" oninput="syncPlacement()" />
             </div>
             <div class="slider-field">
               <div class="slider-top">
-                <span>Center Y</span>
-                <span class="slider-val" id="val-cy">0.00</span>
+                <span>Center Y (m)</span>
+                <span class="slider-val" id="val-cy">0.00 m</span>
               </div>
               <input id="cy" type="range" min="-0.55" max="0.55" step="0.05" value="0.00" oninput="syncPlacement()" />
             </div>
@@ -998,8 +998,8 @@
 
           <div class="slider-field" id="row-cz" style="display:none">
             <div class="slider-top">
-              <span>Center Z (Depth)</span>
-              <span class="slider-val" id="val-cz">0.00</span>
+              <span>Center Z Depth (m)</span>
+              <span class="slider-val" id="val-cz">0.00 m</span>
             </div>
             <input id="cz" type="range" min="-0.55" max="0.55" step="0.05" value="0.00" oninput="syncPlacement()" />
           </div>
@@ -1007,14 +1007,14 @@
           <div class="two-col">
             <div class="slider-field">
               <div class="slider-top">
-                <span>Object Size</span>
-                <span class="slider-val" id="val-radius">0.50</span>
+                <span>Object Radius (m)</span>
+                <span class="slider-val" id="val-radius">0.50 m</span>
               </div>
               <input id="radius" type="range" min="0.15" max="0.70" step="0.05" value="0.50" oninput="syncPlacement()" />
             </div>
             <div class="slider-field" id="row-angle">
               <div class="slider-top">
-                <span>Rotation</span>
+                <span>Rotation (deg)</span>
                 <span class="slider-val" id="val-angle">0&deg;</span>
               </div>
               <input id="angle" type="range" min="0" max="180" step="5" value="0" oninput="syncPlacement()" />
@@ -1057,14 +1057,14 @@
         <div class="two-col">
           <div class="field">
             <div class="field-label">
-              <span>Object (k&#8321;)</span>
+              <span>Object k&#8321; (W/m&middot;K)</span>
               <button class="info-btn" type="button" data-info="k1">i</button>
             </div>
             <input id="k1" type="number" value="1.0" step="0.5" min="0.001" />
           </div>
           <div class="field">
             <div class="field-label">
-              <span>Fluid (k&#8322;)</span>
+              <span>Fluid k&#8322; (W/m&middot;K)</span>
               <button class="info-btn" type="button" data-info="k2">i</button>
             </div>
             <input id="k2" type="number" value="10.0" step="0.5" min="0.001" />
@@ -1088,14 +1088,14 @@
           <div class="two-col">
             <div class="field">
               <div class="field-label">
-                <span id="lbl-tbody">Object Temp</span>
+                <span id="lbl-tbody">Object Temp (&deg;C)</span>
                 <button class="info-btn" type="button" data-info="t_body">i</button>
               </div>
               <input id="t-body" type="number" value="100.0" step="5.0" />
             </div>
             <div class="field">
               <div class="field-label">
-                <span id="lbl-tfluid">Fluid Temp</span>
+                <span id="lbl-tfluid">Fluid Temp (&deg;C)</span>
                 <button class="info-btn" type="button" data-info="t_fluid">i</button>
               </div>
               <input id="t-fluid" type="number" value="20.0" step="5.0" />
@@ -1108,7 +1108,7 @@
 
         <div class="field">
           <div class="field-label">
-            <span>Internal Heat Source (f)</span>
+            <span>Internal Heat Source f (W/m&sup3;)</span>
             <button class="info-btn" type="button" data-info="source">i</button>
           </div>
           <input id="source" type="number" value="0.0" step="1.0" />
@@ -1225,11 +1225,11 @@
       <!-- Field & Overlay Controls -->
       <section class="plot-controls">
         <div class="tabs">
-          <button class="tab active" data-field="T_FEM" onclick="setField('T_FEM')">Temperature</button>
-          <button class="tab" data-field="FluxMag" onclick="setField('FluxMag')">Heat Flow Speed</button>
-          <button class="tab" data-field="Conductivity" onclick="setField('Conductivity')">Material Map</button>
-          <button class="tab" data-field="Phase" onclick="setField('Phase')">Object Mask</button>
-          <button class="tab" data-field="AbsError" id="tab-err" style="display:none" onclick="setField('AbsError')">Difference Map</button>
+          <button class="tab active" data-field="T_FEM" onclick="setField('T_FEM')">Temperature (&deg;C)</button>
+          <button class="tab" data-field="FluxMag" onclick="setField('FluxMag')">Heat Flux (W/m&sup2;)</button>
+          <button class="tab" data-field="Conductivity" onclick="setField('Conductivity')">Conductivity (W/m&middot;K)</button>
+          <button class="tab" data-field="Phase" onclick="setField('Phase')">Object Mask (&phi;)</button>
+          <button class="tab" data-field="AbsError" id="tab-err" style="display:none" onclick="setField('AbsError')">Difference (&deg;C)</button>
         </div>
 
         <div class="overlay-group">
@@ -1262,7 +1262,7 @@
               <option value="orthoslices">Three Intersecting Slices</option>
             </select>
             <label class="toggle-opt">
-              <input type="checkbox" id="clip-3d" onchange="renderPlots()" /> Cutaway Open (Y &ge; 0)
+              <input type="checkbox" id="clip-3d" onchange="renderPlots()" /> Cutaway Open (y &ge; 0 m)
             </label>
             <button class="info-btn" type="button" data-info="render_3d">i</button>
           </div>
@@ -1277,10 +1277,10 @@
               <button id="ax-x" onclick="setSliceAxis('x')">YZ (Side)</button>
             </div>
             <input id="slice-idx" type="range" min="0" max="10" value="5" oninput="renderPlots(true)" />
-            <span id="slice-coord" class="slider-val">z = 0.00</span>
-            <button class="snap-btn" type="button" onclick="snapSlice(-0.5)">-0.5</button>
-            <button class="snap-btn" type="button" onclick="snapSlice(0.0)">0.0</button>
-            <button class="snap-btn" type="button" onclick="snapSlice(0.5)">+0.5</button>
+            <span id="slice-coord" class="slider-val">z = 0.00 m</span>
+            <button class="snap-btn" type="button" onclick="snapSlice(-0.5)">-0.5 m</button>
+            <button class="snap-btn" type="button" onclick="snapSlice(0.0)">0.0 m</button>
+            <button class="snap-btn" type="button" onclick="snapSlice(0.5)">+0.5 m</button>
             <button class="info-btn" type="button" data-info="slice_plane">i</button>
           </div>
         </div>
@@ -1329,12 +1329,12 @@
             <div id="cutline-nav" class="cutline-nav">
               <span>Cut Line:</span>
               <input id="cut-slider" type="range" min="-0.9" max="0.9" step="0.05" value="0.0" oninput="onCutLineMove()" />
-              <span id="cut-val" class="slider-val">y = 0.00</span>
-              <button class="snap-btn" type="button" onclick="snapCutLine(0.0)">0.0</button>
+              <span id="cut-val" class="slider-val">y = 0.00 m</span>
+              <button class="snap-btn" type="button" onclick="snapCutLine(0.0)">0.0 m</button>
             </div>
             <div class="mini-switch">
-              <button id="pm-temp" class="active" onclick="setProfileMode('temp')">Temperature</button>
-              <button id="pm-flux" onclick="setProfileMode('flux')">Heat Flow</button>
+              <button id="pm-temp" class="active" onclick="setProfileMode('temp')">Temp (&deg;C)</button>
+              <button id="pm-flux" onclick="setProfileMode('flux')">Flux (W/m&sup2;)</button>
               <button id="pm-both" onclick="setProfileMode('both')">Both</button>
             </div>
             <button class="info-btn" type="button" data-info="viewport_profile">i</button>
@@ -1555,24 +1555,24 @@
 
       if (bc === "benchmark") {
         box.classList.add("dimmed");
-        lblBody.textContent = "Object Temp";
-        lblFluid.textContent = "Fluid Temp";
+        lblBody.textContent = "Object Temp (\u00b0C)";
+        lblFluid.textContent = "Fluid Temp (\u00b0C)";
         note.textContent = "Analytical Comparison uses exact far-field temperatures. Switch scenario above to set custom object and fluid temperatures.";
       } else if (bc === "heated_body") {
         box.classList.remove("dimmed");
-        lblBody.textContent = "Object Temp";
-        lblFluid.textContent = "Fluid Temp";
+        lblBody.textContent = "Object Temp (\u00b0C)";
+        lblFluid.textContent = "Fluid Temp (\u00b0C)";
         note.textContent = "Holds the immersed solid at Object Temp while outer boundaries remain at Fluid Temp.";
       } else if (bc === "heated_plate") {
         box.classList.remove("dimmed");
-        lblBody.textContent = "Hot Wall (Left)";
-        lblFluid.textContent = "Cold Wall (Right)";
+        lblBody.textContent = "Hot Left Wall (\u00b0C)";
+        lblFluid.textContent = "Cold Right Wall (\u00b0C)";
         note.textContent = "Drives heat horizontally from the left wall to the right wall across the immersed object.";
       } else {
         box.classList.remove("dimmed");
-        lblBody.textContent = "Hot Wall (Left)";
-        lblFluid.textContent = "Ambient Fluid";
-        note.textContent = "Left wall is fixed at Hot Wall Temp while the right wall cools convectively into Ambient Fluid.";
+        lblBody.textContent = "Hot Left Wall (\u00b0C)";
+        lblFluid.textContent = "Ambient Fluid (\u00b0C)";
+        note.textContent = "Left wall is fixed at Hot Left Wall Temp while the right wall cools convectively into Ambient Fluid.";
       }
     }
 
@@ -1655,7 +1655,7 @@
 
     function onCutLineMove() {
       state.cutCoord = parseFloat(document.getElementById("cut-slider").value);
-      document.getElementById("cut-val").textContent = `y = ${state.cutCoord.toFixed(2)}`;
+      document.getElementById("cut-val").textContent = `y = ${state.cutCoord.toFixed(2)} m`;
       if (state.lastResult) renderPlots(true);
     }
 
@@ -1722,7 +1722,7 @@
              </select>`;
         const delBtn = idx === 0 ? "" : `<button class="csg-del" type="button" title="Remove part" onclick="removeCSGPart(${idx})">&times;</button>`;
         const extraField = state.dim === 3
-          ? `<div class="csg-mini-field"><span>Z</span><input type="number" step="0.05" min="-0.7" max="0.7" value="${p.cz}" oninput="updateCSGPart(${idx}, 'cz', this.value)" /></div>`
+          ? `<div class="csg-mini-field"><span>Z (m)</span><input type="number" step="0.05" min="-0.7" max="0.7" value="${p.cz}" oninput="updateCSGPart(${idx}, 'cz', this.value)" /></div>`
           : "";
         return `
           <div class="csg-part">
@@ -1732,10 +1732,10 @@
               ${delBtn}
             </div>
             <div class="csg-part-grid ${state.dim === 3 ? "cols-4" : ""}">
-              <div class="csg-mini-field"><span>X</span><input type="number" step="0.05" min="-0.7" max="0.7" value="${p.cx}" oninput="updateCSGPart(${idx}, 'cx', this.value)" /></div>
-              <div class="csg-mini-field"><span>Y</span><input type="number" step="0.05" min="-0.7" max="0.7" value="${p.cy}" oninput="updateCSGPart(${idx}, 'cy', this.value)" /></div>
+              <div class="csg-mini-field"><span>X (m)</span><input type="number" step="0.05" min="-0.7" max="0.7" value="${p.cx}" oninput="updateCSGPart(${idx}, 'cx', this.value)" /></div>
+              <div class="csg-mini-field"><span>Y (m)</span><input type="number" step="0.05" min="-0.7" max="0.7" value="${p.cy}" oninput="updateCSGPart(${idx}, 'cy', this.value)" /></div>
               ${extraField}
-              <div class="csg-mini-field"><span>Size</span><input type="number" step="0.04" min="0.08" max="0.75" value="${p.radius}" oninput="updateCSGPart(${idx}, 'radius', this.value)" /></div>
+              <div class="csg-mini-field"><span>R (m)</span><input type="number" step="0.04" min="0.08" max="0.75" value="${p.radius}" oninput="updateCSGPart(${idx}, 'radius', this.value)" /></div>
             </div>
           </div>`;
       }).join("");
@@ -1817,8 +1817,8 @@
         const ang = state.dim === 2 ? parseFloat(document.getElementById("angle").value) : 0;
 
         document.getElementById("placement-readout").textContent = state.dim === 2
-          ? `Center (${cx.toFixed(2)}, ${cy.toFixed(2)}), Size ${r.toFixed(2)}`
-          : `Center (${cx.toFixed(2)}, ${cy.toFixed(2)}, ${cz.toFixed(2)}), Size ${r.toFixed(2)}`;
+          ? `Center (${cx.toFixed(2)}, ${cy.toFixed(2)}) m, Radius ${r.toFixed(2)} m`
+          : `Center (${cx.toFixed(2)}, ${cy.toFixed(2)}, ${cz.toFixed(2)}) m, Radius ${r.toFixed(2)} m`;
 
         layers = `<g transform="translate(${cx} ${-cy}) rotate(${-ang})">${primitiveSvg(g, r, false)}</g>
                   <circle cx="${cx}" cy="${-cy}" r="0.045" fill="#1d4ed8"/>`;
@@ -1833,10 +1833,10 @@
     }
 
     function syncPlacement() {
-      document.getElementById("val-cx").textContent = parseFloat(document.getElementById("cx").value).toFixed(2);
-      document.getElementById("val-cy").textContent = parseFloat(document.getElementById("cy").value).toFixed(2);
-      document.getElementById("val-cz").textContent = parseFloat(document.getElementById("cz").value).toFixed(2);
-      document.getElementById("val-radius").textContent = parseFloat(document.getElementById("radius").value).toFixed(2);
+      document.getElementById("val-cx").textContent = `${parseFloat(document.getElementById("cx").value).toFixed(2)} m`;
+      document.getElementById("val-cy").textContent = `${parseFloat(document.getElementById("cy").value).toFixed(2)} m`;
+      document.getElementById("val-cz").textContent = `${parseFloat(document.getElementById("cz").value).toFixed(2)} m`;
+      document.getElementById("val-radius").textContent = `${parseFloat(document.getElementById("radius").value).toFixed(2)} m`;
       document.getElementById("val-angle").innerHTML = `${document.getElementById("angle").value}&deg;`;
       drawPlacementPreview();
     }
@@ -1849,7 +1849,7 @@
       document.getElementById("angle").value = "0";
       state.cutCoord = 0.0;
       document.getElementById("cut-slider").value = "0.00";
-      document.getElementById("cut-val").textContent = "y = 0.00";
+      document.getElementById("cut-val").textContent = "y = 0.00 m";
       syncPlacement();
     }
 
@@ -2201,12 +2201,12 @@
       };
       return {
         xaxis: {
-          title: { text: `Position ${xTitle}`, standoff: compact ? 6 : 10, font: titleFont },
+          title: { text: `Position ${xTitle} (m)`, standoff: compact ? 6 : 10, font: titleFont },
           range: [-1, 1],
           ...shared
         },
         yaxis: {
-          title: { text: `Position ${yTitle}`, standoff: compact ? 6 : 10, font: titleFont },
+          title: { text: `Position ${yTitle} (m)`, standoff: compact ? 6 : 10, font: titleFont },
           range: [-1, 1],
           scaleanchor: "x",
           scaleratio: 1,
@@ -2226,32 +2226,32 @@
 
       if (mode === "temp" || mode === "both") {
         traces.push({
-          type: "scatter", mode: "lines", name: compact ? "Simulated T" : "Simulated Temperature",
+          type: "scatter", mode: "lines", name: compact ? "Sim T (\u00b0C)" : "Simulated Temperature (\u00b0C)",
           x: uCoords, y: tempRow,
           fill: mode === "temp" ? "tozeroy" : "none",
           fillcolor: "rgba(29, 78, 216, 0.07)",
           line: { color: "#1d4ed8", width: 2.6, shape: "spline", smoothing: 0.45 },
-          hovertemplate: "Simulated T: %{y:.4f}<extra></extra>"
+          hovertemplate: "Simulated T: %{y:.4f} \u00b0C<extra></extra>"
         });
         if (exactRow) {
           traces.push({
-            type: "scatter", mode: "lines", name: compact ? "Exact T" : "Exact Analytical Solution",
+            type: "scatter", mode: "lines", name: compact ? "Exact T (\u00b0C)" : "Exact Analytical Solution (\u00b0C)",
             x: uCoords, y: exactRow,
             line: { color: "#111827", width: 1.8, dash: "dash" },
-            hovertemplate: "Exact T: %{y:.4f}<extra></extra>"
+            hovertemplate: "Exact T: %{y:.4f} \u00b0C<extra></extra>"
           });
         }
       }
 
       if (mode === "flux" || mode === "both") {
         traces.push({
-          type: "scatter", mode: "lines", name: compact ? "Heat Flow |q|" : "Heat Flow Speed |q|",
+          type: "scatter", mode: "lines", name: compact ? "Flux |q| (W/m\u00b2)" : "Heat Flux |q| (W/m\u00b2)",
           x: uCoords, y: fluxRow,
           yaxis: mode === "both" ? "y2" : "y",
           fill: mode === "flux" ? "tozeroy" : "none",
           fillcolor: "rgba(220, 38, 38, 0.08)",
           line: { color: "#dc2626", width: 2.2, dash: mode === "both" ? "dot" : "solid", shape: "spline", smoothing: 0.45 },
-          hovertemplate: "Heat Flow |q|: %{y:.4f}<extra></extra>"
+          hovertemplate: "Heat Flux |q|: %{y:.4f} W/m\u00b2<extra></extra>"
         });
       }
 
@@ -2301,19 +2301,19 @@
           ? { orientation: "h", x: 0.5, xanchor: "center", y: -0.30, yanchor: "top", font: { family: FONT_FAMILY, size: 10, color: "#334155" } }
           : { orientation: "h", x: 0, y: 1.15, font: { family: FONT_FAMILY, size: 11.5, color: "#334155" } },
         xaxis: {
-          title: { text: `Position ${uLabel}`, standoff: compact ? 6 : 10, font: titleFont },
+          title: { text: `Position ${uLabel} (m)`, standoff: compact ? 6 : 10, font: titleFont },
           dtick: 0.5, ticks: "outside", ticklen: 4, tickcolor: "#cbd5e1", tickfont: tickFont,
           gridcolor: "#eef2f6", linecolor: "#cbd5e1", mirror: true, automargin: true
         },
         yaxis: {
-          title: { text: mode === "flux" ? (compact ? "|q|" : "Heat Flow Speed |q|") : (compact ? "Temp T" : "Temperature T"), font: titleFont },
+          title: { text: mode === "flux" ? (compact ? "|q| (W/m\u00b2)" : "Heat Flux |q| (W/m\u00b2)") : (compact ? "Temp (\u00b0C)" : "Temperature T (\u00b0C)"), font: titleFont },
           ticks: "outside", ticklen: 4, tickcolor: "#cbd5e1", tickfont: tickFont,
           gridcolor: "#eef2f6", linecolor: "#cbd5e1", automargin: true
         }
       };
       if (mode === "both") {
         layout.yaxis2 = {
-          title: { text: compact ? "|q|" : "Heat Flow |q|", font: { ...titleFont, color: "#dc2626" } },
+          title: { text: compact ? "|q| (W/m\u00b2)" : "Heat Flux |q| (W/m\u00b2)", font: { ...titleFont, color: "#dc2626" } },
           ticks: "outside", ticklen: 4, tickcolor: "#cbd5e1", tickfont: tickFont,
           overlaying: "y", side: "right", showgrid: false, linecolor: "#cbd5e1", automargin: true
         };
@@ -2336,13 +2336,24 @@
 
     function fieldDisplayName(fieldKey) {
       const map = {
-        T_FEM: "Temperature",
-        FluxMag: "Heat Flow Speed |q|",
-        Conductivity: "Conductivity (k)",
-        Phase: "Object Mask",
-        AbsError: "Difference |Sim - Exact|"
+        T_FEM: "Temperature (\u00b0C)",
+        FluxMag: "Heat Flux |q| (W/m\u00b2)",
+        Conductivity: "Conductivity k (W/m\u00b7K)",
+        Phase: "Object Mask \u03c6 [0, 1]",
+        AbsError: "Error |Sim - Exact| (\u00b0C)"
       };
       return map[fieldKey] || fieldKey;
+    }
+
+    function fieldUnit(fieldKey) {
+      const map = {
+        T_FEM: "\u00b0C",
+        FluxMag: "W/m\u00b2",
+        Conductivity: "W/m\u00b7K",
+        Phase: "",
+        AbsError: "\u00b0C"
+      };
+      return map[fieldKey] || "";
     }
 
     function renderPlots(sliceOnly = false) {
@@ -2433,7 +2444,7 @@
             ncontours: 36,
             contours: { coloring: "heatmap", showlines: false },
             showlegend: false,
-            hovertemplate: `x: %{x:.2f}<br>y: %{y:.2f}<br>${fieldDisplayName(fieldKey)}: %{z:.4f}<extra></extra>`,
+            hovertemplate: `x: %{x:.2f} m<br>y: %{y:.2f} m<br>${fieldDisplayName(fieldKey)}: %{z:.4f}<extra></extra>`,
             colorbar: makeColorbar(fieldDisplayName(fieldKey), priCompact)
           }
         ];
@@ -2484,7 +2495,7 @@
         const exactRow = fields.has_exact ? reshape2D(fields.T_Exact, nx, ny)[jCut] : null;
         renderCenterlineProfile(
           fields.x, zTemp[jCut], exactRow, zFlux[jCut], zSdf[jCut],
-          "x", `Horizontal Cut at y = ${yCutActual.toFixed(2)}`
+          "x", `Horizontal Cut at y = ${yCutActual.toFixed(2)} m`
         );
 
         // Right 2D Panel: Exact Solution / Object Cutaway / Difference Map
@@ -2504,15 +2515,15 @@
 
         const secTraces = [];
         if (activeCmp === "exact" && hasExact) {
-          document.getElementById("secondary-title").textContent = "Exact Analytical Solution";
+          document.getElementById("secondary-title").textContent = "Exact Analytical Solution (\u00b0C)";
           const zExact = reshape2D(fields.T_Exact, nx, ny);
           secTraces.push({
             type: "contour", x: fields.x, y: fields.y, z: zExact,
             zmin: zMin, zmax: zMax, colorscale: cmap, reversescale: revScale,
             ncontours: 36, contours: { coloring: "heatmap", showlines: false },
             showlegend: false,
-            hovertemplate: "x: %{x:.2f}<br>y: %{y:.2f}<br>Exact T: %{z:.4f}<extra></extra>",
-            colorbar: makeColorbar("Exact T", secCompact)
+            hovertemplate: "x: %{x:.2f} m<br>y: %{y:.2f} m<br>Exact T: %{z:.4f} \u00b0C<extra></extra>",
+            colorbar: makeColorbar("Exact T (\u00b0C)", secCompact)
           });
           if (showIso) {
             secTraces.push({
@@ -2523,13 +2534,13 @@
             });
           }
         } else if (activeCmp === "error" && hasExact) {
-          document.getElementById("secondary-title").textContent = "Difference Map |Simulated - Exact|";
+          document.getElementById("secondary-title").textContent = "Difference Map |Simulated - Exact| (\u00b0C)";
           secTraces.push({
             type: "contour", x: fields.x, y: fields.y, z: reshape2D(fields.AbsError, nx, ny),
             colorscale: "Inferno", contours: { coloring: "heatmap", showlines: false },
             showlegend: false,
-            hovertemplate: "x: %{x:.2f}<br>y: %{y:.2f}<br>|Sim - Exact|: %{z:.5f}<extra></extra>",
-            colorbar: makeColorbar("|Sim - Exact|", secCompact)
+            hovertemplate: "x: %{x:.2f} m<br>y: %{y:.2f} m<br>|Sim - Exact|: %{z:.5f} \u00b0C<extra></extra>",
+            colorbar: makeColorbar("|Sim - Exact| (\u00b0C)", secCompact)
           });
         } else {
           // 2D Object Cutaway: muted surrounding fluid + full-color isolated solid interior
@@ -2555,7 +2566,7 @@
               ncontours: 28,
               contours: { coloring: "heatmap", showlines: false },
               showlegend: false,
-              hovertemplate: `x: %{x:.2f}<br>y: %{y:.2f}<br>Object ${fieldDisplayName(fieldKey)}: %{z:.4f}<extra></extra>`,
+              hovertemplate: `x: %{x:.2f} m<br>y: %{y:.2f} m<br>Object ${fieldDisplayName(fieldKey)}: %{z:.4f}<extra></extra>`,
               colorbar: makeColorbar(`Object ${fieldDisplayName(fieldKey)}`, secCompact)
             }
           );
@@ -2609,7 +2620,7 @@
         const axis = state.sliceAxis;
         const sIdx = parseInt(document.getElementById("slice-idx").value, 10);
         const coordVal = fields[axis][sIdx];
-        document.getElementById("slice-coord").textContent = `${axis} = ${coordVal.toFixed(2)}`;
+        document.getElementById("slice-coord").textContent = `${axis} = ${coordVal.toFixed(2)} m`;
 
         const sliceField = extractSlice3D(scalarArr, nx, ny, nz, axis, sIdx);
         const sliceTemp = extractSlice3D(fields.T_FEM, nx, ny, nz, axis, sIdx);
@@ -2635,7 +2646,7 @@
               colorscale: cmap, reversescale: revScale, ncontours: 32,
               contours: { coloring: "heatmap", showlines: false },
               showlegend: false,
-              hovertemplate: `${uLabel}: %{x:.2f}<br>${vLabel}: %{y:.2f}<br>${fieldDisplayName(fieldKey)}: %{z:.4f}<extra></extra>`,
+              hovertemplate: `${uLabel}: %{x:.2f} m<br>${vLabel}: %{y:.2f} m<br>${fieldDisplayName(fieldKey)}: %{z:.4f}<extra></extra>`,
               colorbar: makeColorbar(fieldDisplayName(fieldKey), slCompact)
             }
           ];
@@ -2660,7 +2671,7 @@
           }
 
           document.getElementById("primary-title").textContent =
-            `Cross-Section (${uLabel}${vLabel} at ${axis} = ${coordVal.toFixed(2)})`;
+            `Cross-Section (${uLabel}${vLabel} at ${axis} = ${coordVal.toFixed(2)} m)`;
           renderPlotlyClean("plot-primary", sliceTraces, {
             width: slBox.w,
             height: slBox.h,
@@ -2679,7 +2690,7 @@
         const sliceExact = fields.has_exact ? extractSlice3D(fields.T_Exact, nx, ny, nz, axis, sIdx)[vMidIdx] : null;
         renderCenterlineProfile(
           uAxis, sliceTemp[vMidIdx], sliceExact, sliceFlux[vMidIdx], sliceSdf[vMidIdx],
-          uLabel, `3D Line at ${axis} = ${coordVal.toFixed(2)}, ${vLabel} = ${vAxis[vMidIdx].toFixed(2)}`
+          uLabel, `3D Line at ${axis} = ${coordVal.toFixed(2)} m, ${vLabel} = ${vAxis[vMidIdx].toFixed(2)} m`
         );
 
         if (sliceOnly) return;
@@ -2767,7 +2778,7 @@
 
         // Lock all 3 axes to [-1, 1] with manual 1:1:1 aspect and centered camera
         const axis3d = (title) => ({
-          title: { text: `Position ${title}`, font: { family: FONT_FAMILY, size: compact3d ? 10 : 11.5, color: "#1e293b", weight: 600 } },
+          title: { text: `Position ${title} (m)`, font: { family: FONT_FAMILY, size: compact3d ? 10 : 11.5, color: "#1e293b", weight: 600 } },
           autorange: false,
           range: [-1, 1],
           dtick: 0.5,
@@ -2902,7 +2913,7 @@
         document.getElementById("m-elems").textContent = s.num_elements.toLocaleString();
         document.getElementById("m-iters").textContent = s.iterations;
         document.getElementById("m-time").textContent = `${s.solve_time_ms.toFixed(1)} ms`;
-        document.getElementById("m-range").textContent = `T \u2208 [${tMin.toFixed(2)}, ${tMax.toFixed(2)}]`;
+        document.getElementById("m-range").textContent = `T \u2208 [${tMin.toFixed(2)}, ${tMax.toFixed(2)}] \u00b0C`;
         document.getElementById("m-err").textContent =
           s.relative_l2_error !== null ? `${(s.relative_l2_error * 100).toFixed(3)}%` : "N/A";
         document.getElementById("tab-err").style.display = data.fields.has_exact ? "inline-block" : "none";
