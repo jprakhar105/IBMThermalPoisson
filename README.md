@@ -10,7 +10,7 @@ Instead of generating a complicated mesh that wraps around every curve of an obj
 
 - **Live 2D & 3D Web Solver:** [jprakhar105.github.io/IBMThermalPoisson](https://jprakhar105.github.io/IBMThermalPoisson/)
 - **Technical Report (PDF):** [Download or read technical_report.pdf](https://jprakhar105.github.io/IBMThermalPoisson/technical_report.pdf)
-- **Ready-to-Run Binaries (Windows, Linux, macOS):** [Latest GitHub Release](https://github.com/jprakhar105/IBMThermalPoisson/releases/latest)
+- **Ready-to-Run Binaries (Windows & Linux):** [Latest GitHub Release](https://github.com/jprakhar105/IBMThermalPoisson/releases/latest)
 
 ---
 

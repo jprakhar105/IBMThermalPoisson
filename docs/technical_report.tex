@@ -426,7 +426,7 @@ To verify every element order on smooth temperature fields as well, \texttt{test
   T_{\text{man}}(\mathbf{x}) = \prod_{m=1}^{d} \sin(\pi x_m), \qquad
   f_{\text{man}}(\mathbf{x}) = d\,k\,\pi^2 \prod_{m=1}^{d} \sin(\pi x_m).
 \end{equation}
-The full verification suite runs \textbf{475 automated assertions} locally and on Windows, Linux, and macOS via GitHub Actions. It tests 2D and 3D SDFs, CSG operations, shape-function properties and quadrature rules across all seven elements, CSR matrix symmetry, SSOR speedups over unpreconditioned CG, manufactured Poisson convergence, and monotonic $L^2(\Omega)$ error reduction on both the 2D circle and 3D sphere benchmarks.
+The full verification suite runs \textbf{475 automated assertions} locally and on Windows and Linux via GitHub Actions. It tests 2D and 3D SDFs, CSG operations, shape-function properties and quadrature rules across all seven elements, CSR matrix symmetry, SSOR speedups over unpreconditioned CG, manufactured Poisson convergence, and monotonic $L^2(\Omega)$ error reduction on both the 2D circle and 3D sphere benchmarks.
 
 % =============================================================================
 \section{Software Structure, CLI, and Web Workbench}
@@ -502,7 +502,7 @@ int main() {
 \end{lstlisting}
 
 \subsection{Command-Line Interface}
-Pre-built executables for Windows, Linux, and macOS are published automatically under the repository's \href{https://github.com/jprakhar105/IBMThermalPoisson/releases/latest}{Latest GitHub Release}. Table~\ref{tab:cli} lists the available flags.
+Pre-built executables for Windows and Linux are published automatically under the repository's \href{https://github.com/jprakhar105/IBMThermalPoisson/releases/latest}{Latest GitHub Release}, and macOS builds cleanly from source with CMake or Make. Table~\ref{tab:cli} lists the available flags.
 
 \begin{table}[htbp]
   \centering
