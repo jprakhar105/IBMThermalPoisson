@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Montserrat:wght@400;500;600;700&family=Noto+Sans+Math&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="fem_engine.js"></script>
   <script async src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"
     onload="window.__onPlotlyLoaded && window.__onPlotlyLoaded()"
@@ -28,11 +28,21 @@
       --accent-tint: #eff5ff;
       --danger: #b91c1c;
       --radius: 10px;
-      --font-sans: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      --font-sans: "Montserrat", "Noto Sans", "Noto Sans Math", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", "Noto Sans", "Noto Sans Math", Consolas, monospace;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    sub, sup {
+      font-family: inherit;
+      font-size: 0.74em;
+      line-height: 0;
+      position: relative;
+      vertical-align: baseline;
+    }
+    sub { bottom: -0.22em; }
+    sup { top: -0.40em; }
 
     html, body {
       min-height: 100%;
@@ -504,36 +514,46 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px 20px;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-      gap: 14px 18px;
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 10px;
     }
     .stat-item {
-      padding: 6px 10px;
-      border-radius: 7px;
+      flex: 1 1 112px;
+      padding: 10px 13px;
+      border-radius: 8px;
       background: var(--bg-panel);
       border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
       min-width: 0;
+    }
+    .stat-item.stat-wide {
+      flex: 2.2 1 225px;
     }
     .stat-label {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      font-size: clamp(10px, 2.5vw, 11.5px);
+      font-size: 11px;
       line-height: 1.3;
       color: var(--ink-muted);
       font-weight: 600;
+      white-space: nowrap;
     }
     .stat-value {
       font-family: var(--font-mono);
-      font-size: clamp(11.5px, 2.9vw, 13.5px);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(12px, 1.15vw, 13.5px);
       font-weight: 600;
       color: var(--ink);
-      margin-top: 5px;
-      line-height: 1.35;
-      overflow-wrap: anywhere;
+      margin-top: 6px;
+      line-height: 1.3;
+      white-space: nowrap;
     }
 
     /* Field & Overlay Controls */
@@ -833,9 +853,13 @@
         font-size: 11.5px;
       }
       .stats-bar {
+        display: grid;
         padding: 12px 14px;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
+      }
+      .stat-item.stat-wide {
+        grid-column: 1 / -1;
       }
       .plot-head {
         padding: 12px 14px;
@@ -1057,14 +1081,14 @@
         <div class="two-col">
           <div class="field">
             <div class="field-label">
-              <span>Object k&#8321; (W/m&middot;K)</span>
+              <span>Object k<sub>1</sub> (W/m&middot;K)</span>
               <button class="info-btn" type="button" data-info="k1">i</button>
             </div>
             <input id="k1" type="number" value="1.0" step="0.5" min="0.001" />
           </div>
           <div class="field">
             <div class="field-label">
-              <span>Fluid k&#8322; (W/m&middot;K)</span>
+              <span>Fluid k<sub>2</sub> (W/m&middot;K)</span>
               <button class="info-btn" type="button" data-info="k2">i</button>
             </div>
             <input id="k2" type="number" value="10.0" step="0.5" min="0.001" />
@@ -1108,7 +1132,7 @@
 
         <div class="field">
           <div class="field-label">
-            <span>Internal Heat Source f (W/m&sup3;)</span>
+            <span>Internal Heat Source f (W/m<sup>3</sup>)</span>
             <button class="info-btn" type="button" data-info="source">i</button>
           </div>
           <input id="source" type="number" value="0.0" step="1.0" />
@@ -1186,8 +1210,8 @@
           <button class="text-toggle" id="overview-toggle" onclick="toggleOverview()">Hide overview</button>
         </div>
         <p>
-          This simulator computes how temperature T(x) settles across a fluid or medium (conductivity k&#8322;) when a solid
-          object of a different material (conductivity k&#8321;) sits inside it. The opening example compares our simulated
+          This simulator computes how temperature T(x) settles across a fluid or medium (conductivity k<sub>2</sub>) when a solid
+          object of a different material (conductivity k<sub>1</sub>) sits inside it. The opening example compares our simulated
           temperature field directly against the exact mathematical solution for a centered circle in steady heat flow.
           From the left panel, you can set custom object and fluid temperatures, move or reshape the body, or switch to
           a full 3D volume simulation.
@@ -1212,7 +1236,7 @@
           <div class="stat-label">Solve Time <button class="info-btn" type="button" data-info="m_time">i</button></div>
           <div class="stat-value" id="m-time">-</div>
         </div>
-        <div class="stat-item">
+        <div class="stat-item stat-wide">
           <div class="stat-label">Temperature Set <button class="info-btn" type="button" data-info="m_range">i</button></div>
           <div class="stat-value" id="m-range">-</div>
         </div>
@@ -1226,7 +1250,7 @@
       <section class="plot-controls">
         <div class="tabs">
           <button class="tab active" data-field="T_FEM" onclick="setField('T_FEM')">Temperature (&deg;C)</button>
-          <button class="tab" data-field="FluxMag" onclick="setField('FluxMag')">Heat Flux (W/m&sup2;)</button>
+          <button class="tab" data-field="FluxMag" onclick="setField('FluxMag')">Heat Flux (W/m<sup>2</sup>)</button>
           <button class="tab" data-field="Conductivity" onclick="setField('Conductivity')">Conductivity (W/m&middot;K)</button>
           <button class="tab" data-field="Phase" onclick="setField('Phase')">Object Mask (&phi;)</button>
           <button class="tab" data-field="AbsError" id="tab-err" style="display:none" onclick="setField('AbsError')">Difference (&deg;C)</button>
@@ -1334,7 +1358,7 @@
             </div>
             <div class="mini-switch">
               <button id="pm-temp" class="active" onclick="setProfileMode('temp')">Temp (&deg;C)</button>
-              <button id="pm-flux" onclick="setProfileMode('flux')">Flux (W/m&sup2;)</button>
+              <button id="pm-flux" onclick="setProfileMode('flux')">Flux (W/m<sup>2</sup>)</button>
               <button id="pm-both" onclick="setProfileMode('both')">Both</button>
             </div>
             <button class="info-btn" type="button" data-info="viewport_profile">i</button>
@@ -1354,7 +1378,7 @@
   </div>
 
   <script>
-    const FONT_FAMILY = "Montserrat, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    const FONT_FAMILY = "Montserrat, 'Noto Sans', 'Noto Sans Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 
     const INFO_DOCS = {
       sec_body: [
