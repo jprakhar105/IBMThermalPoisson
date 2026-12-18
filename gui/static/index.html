@@ -99,7 +99,7 @@
     }
 
     .mobile-controls-btn {
-      display: none;
+      display: inline-flex;
     }
 
     .seg-switch {
@@ -162,6 +162,12 @@
       display: grid;
       grid-template-columns: clamp(320px, 28vw, 410px) minmax(0, 1fr);
       min-height: calc(100vh - 64px);
+    }
+    .layout.controls-hidden {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .layout.controls-hidden aside.inspector {
+      display: none;
     }
 
     aside.inspector {
@@ -817,12 +823,6 @@
         border-right: none;
         border-bottom: 1px solid var(--border);
         padding: 18px 18px 28px;
-      }
-      aside.inspector.mobile-collapsed {
-        display: none;
-      }
-      .mobile-controls-btn {
-        display: inline-flex;
       }
       .header-controls .btn {
         padding: 8px 12px;
@@ -2983,16 +2983,21 @@
     }
 
     function toggleMobileControls(forceState) {
-      const panel = document.getElementById("inspector-panel");
+      const layout = document.querySelector(".layout");
       const btn = document.getElementById("controls-toggle-btn");
-      if (!panel || !btn) return;
+      if (!layout || !btn) return;
       const collapsed = typeof forceState === "boolean"
         ? forceState
-        : !panel.classList.contains("mobile-collapsed");
-      panel.classList.toggle("mobile-collapsed", collapsed);
+        : !layout.classList.contains("controls-hidden");
+      layout.classList.toggle("controls-hidden", collapsed);
       btn.textContent = collapsed ? "Show Controls" : "Hide Controls";
+      btn.setAttribute("aria-expanded", String(!collapsed));
       if (state.lastResult) {
-        requestAnimationFrame(() => requestAnimationFrame(() => renderPlots()));
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const stageEl = document.querySelector("main.stage");
+          if (stageEl) lastStageWidth = Math.floor(stageEl.clientWidth);
+          renderPlots();
+        }));
       }
     }
 
@@ -3002,12 +3007,6 @@
     function schedulePlotResize(force = false) {
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        if (window.innerWidth > 980) {
-          const panel = document.getElementById("inspector-panel");
-          if (panel && panel.classList.contains("mobile-collapsed")) {
-            panel.classList.remove("mobile-collapsed");
-          }
-        }
         const stageEl = document.querySelector("main.stage");
         const curW = stageEl ? Math.floor(stageEl.clientWidth) : window.innerWidth;
         const curH = window.innerHeight;
