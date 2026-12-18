@@ -124,7 +124,7 @@
 
 \begin{abstract}
 \noindent
-This document explains the physics, numerical methods, verification benchmarks, and software structure behind \textbf{Poisson Solver} (\texttt{IBMThermalPoisson}). The project computes steady-state temperature fields in two and three dimensions across regions made of different materials, such as a solid body resting inside a surrounding fluid. Instead of building a custom mesh around every curve of an object, the solver keeps a simple regular grid and represents each shape implicitly with a Signed Distance Field. The core library is written in modern C++17 and ships alongside an interactive web workbench. It supports seven Lagrange finite element types (\texttt{Q1}, \texttt{Q2}, \texttt{P1}, \texttt{P2} in 2D; \texttt{H1}, \texttt{H2}, \texttt{T1} in 3D), smooth and sharp interface treatments, arithmetic and harmonic conductivity mixing, flexible boundary and fixed-body temperature controls, and sparse linear solvers accelerated with matrix-free SSOR preconditioning. An automated suite of 475 checks verifies the code against exact analytical solutions in both 2D and 3D.
+This document explains the physics, numerical methods, verification benchmarks, and software structure behind \textbf{Poisson Solver} (\texttt{IBMThermalPoisson}). The project computes steady-state temperature fields in two and three dimensions across regions made of different materials, such as a solid body resting inside a surrounding fluid. Instead of building a custom mesh around every curve of an object, the solver keeps a simple regular grid and represents each shape implicitly with a Signed Distance Field. The core library is written in modern C++17 and ships alongside an interactive web workbench. It supports seven Lagrange finite element types (\texttt{Q1}, \texttt{Q2}, \texttt{P1}, \texttt{P2} in 2D; \texttt{H1}, \texttt{H2}, \texttt{T1} in 3D), smooth and sharp interface treatments, arithmetic and harmonic conductivity mixing, flexible boundary and fixed-body temperature controls, and sparse linear solvers accelerated with matrix-free SSOR preconditioning. An automated suite of 549 C++ checks, end-to-end CLI and server tests, and a C++/JavaScript parity check verifies the code against exact analytical solutions in both 2D and 3D.
 \end{abstract}
 
 \tableofcontents
@@ -167,7 +167,7 @@ In many practical cases, the immersed solid itself acts as a heater or cold sink
   -\grad \cdot \bigl(k(\mathbf{x})\,\grad T(\mathbf{x})\bigr) + \gamma\,\phi(\mathbf{x})\bigl(T(\mathbf{x}) - T_{\text{body}}\bigr) = f(\mathbf{x}) \qquad \text{in } \Omega.
   \label{eq:ibm_penalty}
 \end{equation}
-Here $\phi(\mathbf{x}) \in [0, 1]$ is the phase mask ($1$ inside the object, $0$ in the surrounding medium), and $\gamma = 10^4 \max(k_1, k_2) / h^2 > 0$ scales with the grid spacing $h$ to pin the solid temperature closely to $T_{\text{body}}$.
+Here $\phi(\mathbf{x}) \in [0, 1]$ is the phase mask ($1$ inside the object, $0$ in the surrounding medium), and $\gamma = 10^4 \max(k_1, k_2) / h^2 > 0$ scales with the grid spacing $h$ to pin the solid temperature closely to $T_{\text{body}}$. For linear elements (\texttt{Q1}, \texttt{P1}, \texttt{H1}, \texttt{T1}), the penalty mass term is row-sum lumped onto the matrix diagonal so the discrete maximum principle holds and nodal temperatures remain strictly bounded between $T_{\text{fluid}}$ and $T_{\text{body}}$; quadratic elements (\texttt{Q2}, \texttt{P2}, \texttt{H2}) retain the consistent mass form.
 
 % =============================================================================
 \section{Weak Formulation and Error Norms}
@@ -420,13 +420,37 @@ For a sphere of radius $R$ at $(c_x, c_y, c_z)$ with $r = \|\mathbf{x}-\mathbf{c
 \end{equation}
 Direct differentiation confirms $\nabla^2(\Delta x / r^3) = (-9 - 3 - 3)\Delta x\, r^{-5} + 15\Delta x\,r^2 r^{-7} = 0$ for all $r > 0$.
 
-\subsection{Manufactured Solutions and Test Suite}
-To verify every element order on smooth temperature fields as well, \texttt{tests/test\_suite.cpp} solves homogeneous sinusoidal problems on $[0, 1]^d$:
+\subsection{Immersed Boundary Convergence and Automated Verification}
+Across an immersed conductivity jump cut arbitrarily by a regular grid, every element family converges at roughly first order ($O(h)$) in $L^2(\Omega)$. Table~\ref{tab:ibm_conv} reports measured errors on the 2D circular inclusion benchmark ($R = 0.5$, $k_1 = 1$, $k_2 = 10$, arithmetic blending, SSOR-PCG at $10^{-12}$ tolerance). Comparing equal degree-of-freedom counts ($6{,}561$ DOFs: \texttt{Q1} at $N = 80$ versus \texttt{Q2} at $N = 40$), linear \texttt{Q1} paired with sharp Gauss-point sampling delivers comparable accuracy with fewer solver iterations and a much sparser stiffness matrix. The same pattern holds on the 3D spherical inclusion benchmark at $4{,}913$ DOFs, where \texttt{H1} ($N = 16$, $e_{L^2} = 6.93\times 10^{-3}$, 20 iterations) outperforms \texttt{T1} ($N = 16$, $7.25\times 10^{-3}$, 28 iterations) and \texttt{H2} ($N = 8$, $7.29\times 10^{-3}$, 26 iterations).
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.24}
+  \caption{Measured continuous relative $L^2(\Omega)$ errors on the 2D circular inclusion benchmark ($R=0.5$, $k_1=1$, $k_2=10$).}
+  \label{tab:ibm_conv}
+  \begin{tabularx}{\textwidth}{@{}l P{2.2cm} cccc c L@{}}
+    \toprule
+    \textbf{Elem.} & \textbf{Interface} & \textbf{$N=10$} & \textbf{$N=20$} & \textbf{$N=40$} & \textbf{$N=80$} & \textbf{Rate} & \textbf{DOFs ($40/80$)} \\
+    \midrule
+    \texttt{Q1} & \texttt{sharp\_gauss} & \texttt{2.33e-2} & \texttt{1.28e-2} & \texttt{6.87e-3} & \texttt{3.26e-3} & $1.08$ & $1{,}681 / 6{,}561$ \\
+    \texttt{Q2} & \texttt{sharp\_gauss} & \texttt{1.46e-2} & \texttt{5.20e-3} & \texttt{2.81e-3} & \texttt{1.50e-3} & $0.91$ & $6{,}561 / 25{,}921$ \\
+    \texttt{P1} & \texttt{sharp\_gauss} & \texttt{1.81e-2} & \texttt{1.24e-2} & \texttt{6.68e-3} & \texttt{3.79e-3} & $0.82$ & $1{,}681 / 6{,}561$ \\
+    \texttt{P2} & \texttt{sharp\_gauss} & \texttt{1.87e-2} & \texttt{5.75e-3} & \texttt{3.02e-3} & \texttt{1.58e-3} & $0.93$ & $6{,}561 / 25{,}921$ \\
+    \midrule
+    \texttt{Q1} & \texttt{diffuse\_cos} & \texttt{3.39e-2} & \texttt{2.87e-2} & \texttt{1.91e-2} & \texttt{1.09e-2} & $0.82$ & $1{,}681 / 6{,}561$ \\
+    \texttt{Q2} & \texttt{diffuse\_cos} & \texttt{3.19e-2} & \texttt{2.65e-2} & \texttt{1.66e-2} & \texttt{9.20e-3} & $0.85$ & $6{,}561 / 25{,}921$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+To verify optimal $O(h^{p+1})$ element accuracy on smooth single-material fields as well, \texttt{tests/test\_suite.cpp} solves homogeneous sinusoidal problems on $[0, 1]^d$:
 \begin{equation}
   T_{\text{man}}(\mathbf{x}) = \prod_{m=1}^{d} \sin(\pi x_m), \qquad
   f_{\text{man}}(\mathbf{x}) = d\,k\,\pi^2 \prod_{m=1}^{d} \sin(\pi x_m).
 \end{equation}
-The full verification suite runs \textbf{475 automated assertions} locally and on Windows and Linux via GitHub Actions. It tests 2D and 3D SDFs, CSG operations, shape-function properties and quadrature rules across all seven elements, CSR matrix symmetry, SSOR speedups over unpreconditioned CG, manufactured Poisson convergence, and monotonic $L^2(\Omega)$ error reduction on both the 2D circle and 3D sphere benchmarks.
+The verification suite runs \textbf{549 C++ assertions} together with end-to-end CLI tests, local server security tests, and a Node parity script verifying numerical agreement between the compiled C++ binary and the browser JavaScript engine. It checks input validation, 2D and 3D SDFs and CSG operations, shape functions and quadrature rules across all seven straight-sided elements, CSR symmetry, SSOR speedups, exact 2D and 3D Neumann and Robin boundaries, heated-body temperature bounds without overshoot, manufactured convergence rates ($O(h^2)$ for linear and $O(h^3)$ for quadratic elements), and immersed-boundary convergence rates on both the 2D circle and 3D sphere benchmarks.
 
 % =============================================================================
 \section{Software Structure, CLI, and Web Workbench}
@@ -563,7 +587,7 @@ A few practical trade-offs are worth keeping in mind when choosing grid settings
 \begin{itemize}[leftmargin=1.8em]
   \item \textbf{Interface Smearing vs. Sharp Jumps:} Regular background grids eliminate remeshing, but smoothing conductivity across a band of width $2\varepsilon$ introduces an $O(\varepsilon)$ modeling layer around the boundary. On problems with a sharp material jump, higher-order elements still improve accuracy across smooth interiors, though overall convergence near the interface is bounded by how finely the grid resolves that transition.
   \item \textbf{Penalty Stiffness in Heated-Body Mode:} Pinning the solid temperature via Eq.~\eqref{eq:ibm_penalty} relies on a large penalty weight $\gamma$. At extreme conductivity ratios ($k_1 / k_2 \gg 10^3$), very stiff penalty terms can increase Krylov iteration counts; keeping SSOR enabled helps maintain steady convergence.
-  \item \textbf{Browser Grid Limits:} The client-side JavaScript engine used on GitHub Pages caps grid resolution so interactive runs stay responsive on laptops and phones. For dense 3D meshes or large parameter sweeps, use the compiled C++17 binary locally.
+  \item \textbf{Interactive Grid Caps:} Both the local web server and the browser JavaScript engine cap interactive grid resolution (160 in 2D, 36 in 3D, and 16 for 3D \texttt{H2}) and display a warning banner whenever an input is adjusted. For finer meshes or large parameter sweeps, invoke \texttt{ibm\_thermal\_cli} directly from the command line.
   \item \textbf{Steady-State Scope:} The current release targets linear, steady-state conduction on uniform Cartesian grids. Time-dependent diffusion, adaptive local refinement near the interface, algebraic multigrid preconditioning, and multi-threaded assembly are natural next extensions.
 \end{itemize}
 

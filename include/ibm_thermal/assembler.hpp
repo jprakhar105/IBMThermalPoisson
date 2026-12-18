@@ -24,7 +24,7 @@ namespace ibm_thermal {
 struct AssemblyConfig {
   double k_inner = 1.0;   ///< Thermal conductivity k1 inside the immersed body (> 0).
   double k_outer = 10.0;  ///< Thermal conductivity k2 in the background matrix (> 0).
-  InterfaceModel interface_model = InterfaceModel::DiffuseCosine;
+  InterfaceModel interface_model = InterfaceModel::SharpGaussPoint;
   ConductivityBlending blending = ConductivityBlending::Arithmetic;
   double interface_width_factor = 2.0;  ///< Half-width eps = factor * h (diffuse models).
   int quadrature_order = 0;  ///< 0 = automatic recommended quadrature order.

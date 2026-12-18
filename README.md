@@ -20,9 +20,11 @@ Instead of generating a complicated mesh that wraps around every curve of an obj
 The library ships with built-in 2D shapes (circles, ellipses, rectangles, rounded rectangles, hollow rings, polygons, and stars) and 3D shapes (spheres, blocks, cylinders, ellipsoids, tori, and hollow shells). You can also combine shapes with union, subtraction, and intersection rules to model cooling channels, perforated plates, or multi-body assemblies, either from C++, the command line, or the interactive shape builder in the web UI.
 
 **Choice of Finite Elements.**
-Depending on whether you want speed or higher accuracy on curved temperature fields, you can pick linear or quadratic elements in both dimensions:
-- **2D:** `Q1` (4-node quad), `Q2` (9-node quad), `P1` (3-node triangle), and `P2` (6-node triangle)
-- **3D:** `H1` (8-node cube), `H2` (27-node curved cube), and `T1` (4-node tetrahedron using a 6-tet subdivision)
+All elements have straight sides, with both linear and quadratic polynomial bases available in 2D and 3D:
+- **2D:** `Q1` (4-node linear quad), `Q2` (9-node quadratic quad), `P1` (3-node linear triangle), and `P2` (6-node quadratic triangle)
+- **3D:** `H1` (8-node linear hex), `H2` (27-node quadratic hex), and `T1` (4-node linear tetrahedron using a 6-tet subdivision)
+
+With an immersed material boundary cutting across a regular grid, every element family converges at roughly first order (`O(h)`). Because quadratic elements do not beat linear elements per degree of freedom across an immersed jump, **`Q1` (2D) and `H1` (3D) paired with sharp Gauss-point sampling** are the defaults and deliver the best accuracy per DOF. Quadratic elements (`Q2`, `P2`, `H2`) still reach full `O(h^3)` convergence on smooth single-material fields.
 
 **Heat Conditions and Material Transitions.**
 Every outer wall can hold a fixed temperature, pass a prescribed heat flux (including insulated walls), or cool convectively into an ambient fluid. You can also fix the temperature of the immersed solid body itself to simulate a heated object resting inside a cooler fluid. Across the boundary between materials, you can switch between smooth transitions (cosine or hyperbolic tangent) and sharp sampling, paired with either linear (arithmetic) or inverse (harmonic) conductivity blending.
@@ -31,7 +33,24 @@ Every outer wall can hold a fixed temperature, pass a prescribed heat flux (incl
 Stiffness matrices are stored in sorted Compressed Sparse Row (CSR) format and solved with Preconditioned Conjugate Gradient (PCG) or BiCGSTAB. Adding the matrix-free SSOR smoother cuts iteration counts significantly without requiring extra matrix memory.
 
 **Interactive Web Workbench and ParaView Export.**
-The web interface lets you place shapes visually, adjust object and fluid temperatures, view heat-flow streamlines and cutaway slices, and download `.csv` or ParaView-ready `.vtk` files. On GitHub Pages it runs directly in your browser using a matching client-side solver; when launched locally, it automatically connects to the compiled C++17 binary.
+The web interface lets you place shapes visually, adjust object and fluid temperatures, view heat-flow streamlines and cutaway slices, and download `.csv` or ParaView-ready `.vtk` files. On GitHub Pages it runs directly in your browser using a matching client-side solver; when launched locally, it automatically connects to the compiled C++17 binary. Automated CI checks verify numerical agreement between the C++ binary and the browser engine across 2D and 3D test cases.
+
+---
+
+## Immersed Boundary Convergence Benchmarks
+
+Measured continuous relative $L^2(\Omega)$ errors on the 2D circular inclusion benchmark ($R = 0.5$, $k_1 = 1$, $k_2 = 10$, arithmetic blending, SSOR-PCG at $10^{-12}$ tolerance):
+
+| Element | Interface | `N = 10` $L^2$ | `N = 20` $L^2$ | `N = 40` $L^2$ | `N = 80` $L^2$ | Final Rate | DOFs (`N=40 / 80`) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Q1`** | `sharp_gauss` | `2.33e-2` | `1.28e-2` | `6.87e-3` | `3.26e-3` | `1.08` | `1,681 / 6,561` |
+| `Q2` | `sharp_gauss` | `1.46e-2` | `5.20e-3` | `2.81e-3` | `1.50e-3` | `0.91` | `6,561 / 25,921` |
+| `P1` | `sharp_gauss` | `1.81e-2` | `1.24e-2` | `6.68e-3` | `3.79e-3` | `0.82` | `1,681 / 6,561` |
+| `P2` | `sharp_gauss` | `1.87e-2` | `5.75e-3` | `3.02e-3` | `1.58e-3` | `0.93` | `6,561 / 25,921` |
+| `Q1` | `diffuse_cosine` | `3.39e-2` | `2.87e-2` | `1.91e-2` | `1.09e-2` | `0.82` | `1,681 / 6,561` |
+| `Q2` | `diffuse_cosine` | `3.19e-2` | `2.65e-2` | `1.66e-2` | `9.20e-3` | `0.85` | `6,561 / 25,921` |
+
+Comparing equal DOF counts (`6,561` DOFs: `Q1` at `N = 80` vs. `Q2` at `N = 40`), linear `Q1` with `sharp_gauss` achieves nearly identical accuracy (`3.26e-3` vs. `2.81e-3`) with fewer solver iterations (`84` vs. `101`) and a much sparser stiffness matrix. The same behavior holds on the 3D spherical inclusion benchmark ($R = 0.5$, $k_1 = 1$, $k_2 = 10$, `sharp_gauss`), where at `4,913` DOFs `H1` (`N = 16`, `6.93e-3`, 20 iters) outperforms both `T1` (`N = 16`, `7.25e-3`, 28 iters) and `H2` (`N = 8`, `7.29e-3`, 26 iters).
 
 ---
 
@@ -54,7 +73,9 @@ IBMThermalPoisson/
 ├── examples/
 │   └── custom_csg_example.cpp         # C++ API example with composite geometry
 └── tests/
-    └── test_suite.cpp                 # 475-check 2D & 3D verification suite
+    ├── test_suite.cpp                 # 549-check 2D & 3D C++ verification suite
+    ├── test_cli_and_server.py         # End-to-end CLI and hardened server tests
+    └── test_js_cpp_parity.js          # C++ vs. browser JS numerical parity test
 ```
 
 ---
@@ -101,9 +122,9 @@ Your browser opens at `http://127.0.0.1:8050`. It starts with a centered 2D circ
 
 ## Command-Line Examples
 
-Run the 2D circular validation case with 9-node quads and SSOR smoothing:
+Run the 2D circular validation case with linear quads, sharp interface sampling, and SSOR smoothing:
 ```bash
-./build/ibm_thermal_cli --dim 2 --geometry circle --element Q2 --nx 60 --precond ssor --output circle_q2
+./build/ibm_thermal_cli --dim 2 --geometry circle --element Q1 --interface sharp_gauss --nx 60 --precond ssor --output circle_q1
 ```
 
 Run a 2D mesh-refinement convergence study with quadratic triangles:
@@ -113,7 +134,7 @@ Run a 2D mesh-refinement convergence study with quadratic triangles:
 
 Simulate a hot solid star (`T = 100`) inside a cooler fluid (`T = 20`):
 ```bash
-./build/ibm_thermal_cli --dim 2 --geometry star --element Q2 --nx 50 --bc heated_body --t-body 100 --t-fluid 20 --output hot_star
+./build/ibm_thermal_cli --dim 2 --geometry star --element Q1 --nx 50 --bc heated_body --t-body 100 --t-fluid 20 --output hot_star
 ```
 
 Run the 3D spherical validation case with hexahedral elements:

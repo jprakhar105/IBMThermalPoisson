@@ -8,6 +8,7 @@
 #define IBM_THERMAL_BOUNDARY_CONDITIONS_HPP
 
 #include <array>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -100,9 +101,9 @@ struct EdgeBoundaryCondition {
    *   std::invalid_argument: If h <= 0.
    */
   static EdgeBoundaryCondition robin(double h, ScalarField2D t_inf_func) {
-    if (h <= 0.0) {
+    if (!std::isfinite(h) || h <= 0.0) {
       throw std::invalid_argument(
-          "EdgeBoundaryCondition::robin: convective coefficient h must be > 0.");
+          "EdgeBoundaryCondition::robin: convective coefficient h must be finite and > 0.");
     }
     EdgeBoundaryCondition bc;
     bc.type = BCType::Robin;

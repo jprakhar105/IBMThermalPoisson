@@ -34,8 +34,10 @@ inline double norm3(double x, double y, double z) {
 
 SphereGeometry3D::SphereGeometry3D(double cx, double cy, double cz, double radius)
     : cx_(cx), cy_(cy), cz_(cz), radius_(radius) {
-  if (radius <= 0.0) {
-    throw std::invalid_argument("SphereGeometry3D: radius must be > 0.");
+  if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(cz) ||
+      !std::isfinite(radius) || radius <= 0.0) {
+    throw std::invalid_argument(
+        "SphereGeometry3D: center must be finite and radius must be > 0.");
   }
 }
 
@@ -57,8 +59,11 @@ std::string SphereGeometry3D::name() const {
 BoxGeometry3D::BoxGeometry3D(double cx, double cy, double cz,
                              double lx, double ly, double lz)
     : cx_(cx), cy_(cy), cz_(cz), hx_(0.5 * lx), hy_(0.5 * ly), hz_(0.5 * lz) {
-  if (lx <= 0.0 || ly <= 0.0 || lz <= 0.0) {
-    throw std::invalid_argument("BoxGeometry3D: all dimensions must be > 0.");
+  if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(cz) ||
+      !std::isfinite(lx) || !std::isfinite(ly) || !std::isfinite(lz) ||
+      lx <= 0.0 || ly <= 0.0 || lz <= 0.0) {
+    throw std::invalid_argument(
+        "BoxGeometry3D: center must be finite and all dimensions must be > 0.");
   }
 }
 
@@ -86,9 +91,11 @@ std::string BoxGeometry3D::name() const {
 CylinderGeometry3D::CylinderGeometry3D(double cx, double cy, double cz,
                                        double radius, double height)
     : cx_(cx), cy_(cy), cz_(cz), radius_(radius), half_height_(0.5 * height) {
-  if (radius <= 0.0 || height <= 0.0) {
+  if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(cz) ||
+      !std::isfinite(radius) || !std::isfinite(height) ||
+      radius <= 0.0 || height <= 0.0) {
     throw std::invalid_argument(
-        "CylinderGeometry3D: radius and height must be > 0.");
+        "CylinderGeometry3D: parameters must be finite and radius/height > 0.");
   }
 }
 
@@ -114,8 +121,11 @@ std::string CylinderGeometry3D::name() const {
 EllipsoidGeometry3D::EllipsoidGeometry3D(double cx, double cy, double cz,
                                          double rx, double ry, double rz)
     : cx_(cx), cy_(cy), cz_(cz), rx_(rx), ry_(ry), rz_(rz) {
-  if (rx <= 0.0 || ry <= 0.0 || rz <= 0.0) {
-    throw std::invalid_argument("EllipsoidGeometry3D: semi-axes must be > 0.");
+  if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(cz) ||
+      !std::isfinite(rx) || !std::isfinite(ry) || !std::isfinite(rz) ||
+      rx <= 0.0 || ry <= 0.0 || rz <= 0.0) {
+    throw std::invalid_argument(
+        "EllipsoidGeometry3D: parameters must be finite and semi-axes > 0.");
   }
 }
 
@@ -145,8 +155,11 @@ std::string EllipsoidGeometry3D::name() const {
 TorusGeometry3D::TorusGeometry3D(double cx, double cy, double cz,
                                  double major_radius, double minor_radius)
     : cx_(cx), cy_(cy), cz_(cz), major_r_(major_radius), minor_r_(minor_radius) {
-  if (major_radius <= 0.0 || minor_radius <= 0.0) {
-    throw std::invalid_argument("TorusGeometry3D: radii must be > 0.");
+  if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(cz) ||
+      !std::isfinite(major_radius) || !std::isfinite(minor_radius) ||
+      major_radius <= 0.0 || minor_radius <= 0.0) {
+    throw std::invalid_argument(
+        "TorusGeometry3D: parameters must be finite and radii > 0.");
   }
 }
 
@@ -170,9 +183,11 @@ HollowSphereGeometry3D::HollowSphereGeometry3D(double cx, double cy, double cz,
                                                double inner_radius,
                                                double outer_radius)
     : cx_(cx), cy_(cy), cz_(cz), r_in_(inner_radius), r_out_(outer_radius) {
-  if (inner_radius <= 0.0 || outer_radius <= inner_radius) {
+  if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(cz) ||
+      !std::isfinite(inner_radius) || !std::isfinite(outer_radius) ||
+      inner_radius <= 0.0 || outer_radius <= inner_radius) {
     throw std::invalid_argument(
-        "HollowSphereGeometry3D: requires 0 < inner_radius < outer_radius.");
+        "HollowSphereGeometry3D: requires finite center and 0 < inner_radius < outer_radius.");
   }
 }
 
@@ -193,9 +208,9 @@ std::string HollowSphereGeometry3D::name() const {
 
 CSGUnion3D::CSGUnion3D(std::vector<Geometry3DPtr> children, double smooth_k)
     : children_(std::move(children)), smooth_k_(smooth_k) {
-  if (children_.empty() || smooth_k < 0.0) {
+  if (children_.empty() || !std::isfinite(smooth_k) || smooth_k < 0.0) {
     throw std::invalid_argument(
-        "CSGUnion3D: requires non-empty children and smooth_k >= 0.");
+        "CSGUnion3D: requires non-empty children and finite smooth_k >= 0.");
   }
   for (const auto& c : children_) {
     if (!c) throw std::invalid_argument("CSGUnion3D: null child geometry.");

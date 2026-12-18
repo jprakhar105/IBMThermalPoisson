@@ -80,9 +80,27 @@
     return inside ? -d : d;
   }
 
+  function requireFinite(name, val) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) {
+      throw new Error(`${name} must be a finite number (got: ${val}).`);
+    }
+    return n;
+  }
+
+  function requirePositive(name, val) {
+    const n = requireFinite(name, val);
+    if (n <= 0) {
+      throw new Error(`${name} must be strictly positive (got: ${val}).`);
+    }
+    return n;
+  }
+
   function makePrimitive2D(name, cx, cy, radius, angleDeg) {
-    const r = Math.max(0.05, radius);
-    const rad = (angleDeg || 0) * PI / 180;
+    cx = requireFinite("cx", cx);
+    cy = requireFinite("cy", cy);
+    const r = requirePositive("radius", radius);
+    const rad = requireFinite("angle", angleDeg || 0) * PI / 180;
     const ca = Math.cos(rad), sa = Math.sin(rad);
 
     if (name === "circle") {
@@ -152,7 +170,10 @@
   }
 
   function makePrimitive3D(name, cx, cy, cz, radius) {
-    const r = Math.max(0.05, radius);
+    cx = requireFinite("cx", cx);
+    cy = requireFinite("cy", cy);
+    cz = requireFinite("cz", cz);
+    const r = requirePositive("radius", radius);
     if (name === "sphere") {
       return (x, y, z) => Math.hypot(x - cx, y - cy, z - cz) - r;
     }
@@ -193,10 +214,17 @@
         return Math.max(d - rOut, rIn - d);
       };
     }
-    // csg_demo: box minus vertical cylinder
-    const box = makePrimitive3D("box", cx, cy, cz, r * 1.05);
-    const hole = makePrimitive3D("cylinder", cx, cy, cz, r * 0.61);
-    return (x, y, z) => Math.max(box(x, y, z), -hole(x, y, z));
+    // csg_demo: box(2r, 1.7r, 1.7r) minus vertical cylinder(r*0.52, 2.6r) - matches C++ main.cpp
+    const hx = r, hy = r * 0.85, hz = r * 0.85;
+    const rc = r * 0.52, hh = r * 1.3;
+    return (x, y, z) => {
+      const qx = Math.abs(x - cx) - hx, qy = Math.abs(y - cy) - hy, qz = Math.abs(z - cz) - hz;
+      const dBox = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0))
+                 + Math.min(Math.max(qx, qy, qz), 0);
+      const dr = Math.hypot(x - cx, y - cy) - rc, dz = Math.abs(z - cz) - hh;
+      const dCyl = Math.hypot(Math.max(dr, 0), Math.max(dz, 0)) + Math.min(Math.max(dr, dz), 0);
+      return Math.max(dBox, -dCyl);
+    };
   }
 
   function buildGeometry(dim, params) {
@@ -556,14 +584,37 @@
 
   function solve2D(params) {
     const tAsm0 = performance.now();
-    const elemType = params.element || "Q2";
+    const elemType = params.element || "Q1";
     const order = (elemType === "Q2" || elemType === "P2") ? 2 : 1;
-    const nx = Math.max(4, Math.min(params.nx || 40, 80));
+    const lumpPenalty = (order === 1);
+    const rawNx = params.nx !== undefined ? requirePositive("nx", params.nx) : 40;
+    const reqNx = Math.round(rawNx);
+    const minNx = 4, maxNx = 160;
+    const nx = Math.max(minNx, Math.min(reqNx, maxNx));
+    const warnings = [];
+    const gridCapped = (nx !== reqNx);
+    if (gridCapped) {
+      warnings.push(
+        `Grid resolution adjusted from ${reqNx} to ${nx} (2D allowed range: ${minNx} to ${maxNx}).`
+      );
+    }
     const ny = nx;
     const nnx = order * nx + 1, nny = order * ny + 1;
     const nNodes = nnx * nny;
     const h = 2.0 / nx;
-    const eps = 2.0 * h;
+    const epsFactor = params.eps_factor !== undefined
+      ? requirePositive("eps_factor", params.eps_factor)
+      : 2.0;
+    const eps = epsFactor * h;
+    const k1 = requirePositive("k1", params.k1 !== undefined ? params.k1 : 1.0);
+    const k2 = requirePositive("k2", params.k2 !== undefined ? params.k2 : 10.0);
+    const tBody = requireFinite("t_body", params.t_body !== undefined ? params.t_body : 100.0);
+    const tFluid = requireFinite("t_fluid", params.t_fluid !== undefined ? params.t_fluid : 20.0);
+    const srcVal = requireFinite("source", params.source !== undefined ? params.source : 0.0);
+    const tol = params.tol !== undefined ? requirePositive("tol", params.tol) : 1e-12;
+    const maxIter = params.max_iters !== undefined
+      ? Math.round(requirePositive("max_iters", params.max_iters))
+      : 20000;
 
     const xs = new Array(nnx), ys = new Array(nny);
     for (let i = 0; i < nnx; i++) xs[i] = -1 + (2 * i) / (nnx - 1);
@@ -598,7 +649,7 @@
     }
 
     const { sdf, label } = buildGeometry(2, params);
-    const k1 = params.k1, k2 = params.k2, iface = params.interface, blend = params.blending;
+    const iface = params.interface || "sharp_gauss", blend = params.blending || "arithmetic";
     const nodeSdf = new Float64Array(nNodes), nodePhi = new Float64Array(nNodes), nodeK = new Float64Array(nNodes);
     for (let i = 0; i < nNodes; i++) {
       const d = sdf(coordsX[i], coordsY[i]);
@@ -615,7 +666,6 @@
     const Ke = new Float64Array(nEn * nEn);
     const Fe = new Float64Array(nEn);
     const enforceBody = (params.bc === "heated_body");
-    const tBody = params.t_body, tFluid = params.t_fluid, srcVal = params.source;
 
     for (let e = 0; e < elements.length; e++) {
       const conn = elements[e];
@@ -660,8 +710,14 @@
         for (let i = 0; i < nEn; i++) {
           const Ni = sh.N[i], gxi = dNdx[i], gyi = dNdy[i], rowOff = i * nEn;
           Fe[i] += Ni * fw;
+          if (lumpPenalty && pw > 0) {
+            Ke[rowOff + i] += pw * Ni;
+          }
           for (let j = i; j < nEn; j++) {
-            const val = kw * (gxi * dNdx[j] + gyi * dNdy[j]) + pw * Ni * sh.N[j];
+            let val = kw * (gxi * dNdx[j] + gyi * dNdy[j]);
+            if (!lumpPenalty) {
+              val += pw * Ni * sh.N[j];
+            }
             Ke[rowOff + j] += val;
             if (j !== i) Ke[j * nEn + i] += val;
           }
@@ -750,7 +806,12 @@
 
     const K = buildCSRFromMaps(nNodes, rowMaps, 1e-16);
     const asmMs = performance.now() - tAsm0;
-    const stats = solveLinear(K, F, T, params.solver, params.precond, 1e-10, 8000);
+    const stats = solveLinear(K, F, T, params.solver || "cg", params.precond || "ssor", tol, maxIter);
+    if (!stats.converged) {
+      warnings.push(
+        `Linear solver did not converge in ${stats.iterations} iterations (relative residual = ${stats.relative_residual.toExponential(2)}).`
+      );
+    }
 
     let exactArr = null, absErrArr = null, relL2 = null, maxErr = null;
     if (hasExact) {
@@ -801,7 +862,9 @@
         assembly_time_ms: asmMs, solve_time_ms: stats.solve_time_ms,
         iterations: stats.iterations, converged: stats.converged,
         relative_residual: stats.relative_residual,
-        relative_l2_error: relL2, max_abs_error: maxErr
+        relative_l2_error: relL2, max_abs_error: maxErr,
+        requested_nx: reqNx, used_nx: nx, grid_capped: gridCapped,
+        warnings
       },
       fields,
       meshExport: { dim: 2, elemType, coordsX, coordsY, elements }
@@ -812,12 +875,36 @@
     const tAsm0 = performance.now();
     const elemType = params.element || "H1";
     const order = elemType === "H2" ? 2 : 1;
-    const cap = elemType === "H2" ? 8 : 18;
-    const nx = Math.max(4, Math.min(params.nx || 14, cap));
+    const lumpPenalty = (order === 1);
+    const rawNx = params.nx !== undefined ? requirePositive("nx", params.nx) : 12;
+    const reqNx = Math.round(rawNx);
+    const minNx = 4;
+    const maxNx = elemType === "H2" ? 16 : 36;
+    const nx = Math.max(minNx, Math.min(reqNx, maxNx));
+    const warnings = [];
+    const gridCapped = (nx !== reqNx);
+    if (gridCapped) {
+      warnings.push(
+        `Grid resolution adjusted from ${reqNx} to ${nx} (3D ${elemType} allowed range: ${minNx} to ${maxNx}).`
+      );
+    }
     const ny = nx, nz = nx;
     const nnx = order * nx + 1, nny = order * ny + 1, nnz = order * nz + 1;
     const nNodes = nnx * nny * nnz;
-    const h = 2.0 / nx, eps = 1.5 * h;
+    const h = 2.0 / nx;
+    const epsFactor = params.eps_factor !== undefined
+      ? requirePositive("eps_factor", params.eps_factor)
+      : 1.5;
+    const eps = epsFactor * h;
+    const k1 = requirePositive("k1", params.k1 !== undefined ? params.k1 : 1.0);
+    const k2 = requirePositive("k2", params.k2 !== undefined ? params.k2 : 10.0);
+    const tBody = requireFinite("t_body", params.t_body !== undefined ? params.t_body : 100.0);
+    const tFluid = requireFinite("t_fluid", params.t_fluid !== undefined ? params.t_fluid : 20.0);
+    const srcVal = requireFinite("source", params.source !== undefined ? params.source : 0.0);
+    const tol = params.tol !== undefined ? requirePositive("tol", params.tol) : 1e-12;
+    const maxIter = params.max_iters !== undefined
+      ? Math.round(requirePositive("max_iters", params.max_iters))
+      : 20000;
 
     const xs = new Array(nnx), ys = new Array(nny), zs = new Array(nnz);
     for (let i = 0; i < nnx; i++) xs[i] = -1 + (2 * i) / (nnx - 1);
@@ -863,7 +950,7 @@
     }
 
     const { sdf, label } = buildGeometry(3, params);
-    const k1 = params.k1, k2 = params.k2, iface = params.interface, blend = params.blending;
+    const iface = params.interface || "sharp_gauss", blend = params.blending || "arithmetic";
     const nodeSdf = new Float64Array(nNodes), nodePhi = new Float64Array(nNodes), nodeK = new Float64Array(nNodes);
     for (let i = 0; i < nNodes; i++) {
       const d = sdf(coordsX[i], coordsY[i], coordsZ[i]);
@@ -880,7 +967,6 @@
     const Ke = new Float64Array(nEn * nEn);
     const Fe = new Float64Array(nEn);
     const enforceBody = (params.bc === "heated_body");
-    const tBody = params.t_body, tFluid = params.t_fluid, srcVal = params.source;
 
     for (let e = 0; e < elements.length; e++) {
       const conn = elements[e];
@@ -934,8 +1020,14 @@
         for (let i = 0; i < nEn; i++) {
           const Ni = sh.N[i], gxi = dNdx[i], gyi = dNdy[i], gzi = dNdz[i], rowOff = i * nEn;
           Fe[i] += Ni * fw;
+          if (lumpPenalty && pw > 0) {
+            Ke[rowOff + i] += pw * Ni;
+          }
           for (let j = i; j < nEn; j++) {
-            const val = kw * (gxi * dNdx[j] + gyi * dNdy[j] + gzi * dNdz[j]) + pw * Ni * sh.N[j];
+            let val = kw * (gxi * dNdx[j] + gyi * dNdy[j] + gzi * dNdz[j]);
+            if (!lumpPenalty) {
+              val += pw * Ni * sh.N[j];
+            }
             Ke[rowOff + j] += val;
             if (j !== i) Ke[j * nEn + i] += val;
           }
@@ -1035,7 +1127,12 @@
 
     const K = buildCSRFromMaps(nNodes, rowMaps, 1e-16);
     const asmMs = performance.now() - tAsm0;
-    const stats = solveLinear(K, F, T, params.solver, params.precond, 1e-10, 6000);
+    const stats = solveLinear(K, F, T, params.solver || "cg", params.precond || "ssor", tol, maxIter);
+    if (!stats.converged) {
+      warnings.push(
+        `Linear solver did not converge in ${stats.iterations} iterations (relative residual = ${stats.relative_residual.toExponential(2)}).`
+      );
+    }
 
     let exactArr = null, absErrArr = null, relL2 = null, maxErr = null;
     if (hasExact) {
@@ -1092,7 +1189,9 @@
         assembly_time_ms: asmMs, solve_time_ms: stats.solve_time_ms,
         iterations: stats.iterations, converged: stats.converged,
         relative_residual: stats.relative_residual,
-        relative_l2_error: relL2, max_abs_error: maxErr
+        relative_l2_error: relL2, max_abs_error: maxErr,
+        requested_nx: reqNx, used_nx: nx, grid_capped: gridCapped,
+        warnings
       },
       fields,
       meshExport: { dim: 3, elemType, coordsX, coordsY, coordsZ, elements }
@@ -1167,11 +1266,15 @@
     return lines.join("\n") + "\n";
   }
 
-  global.PoissonBrowserEngine = {
+  const api = {
     solve: function (params) {
       return params.dim === 3 ? solve3D(params) : solve2D(params);
     },
     generateCSVText,
     generateVTKText
   };
-})(window);
+  global.PoissonBrowserEngine = api;
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  }
+})(typeof window !== "undefined" ? window : globalThis);

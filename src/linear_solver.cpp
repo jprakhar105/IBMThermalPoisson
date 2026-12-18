@@ -110,9 +110,16 @@ LinearSolverStats solvePCG(const CSRMatrix& A,
   if (static_cast<int>(b.size()) != n) {
     throw std::invalid_argument("solvePCG: RHS vector size mismatch.");
   }
+  if (!std::isfinite(config.tolerance) || config.tolerance <= 0.0) {
+    throw std::invalid_argument("solvePCG: tolerance must be finite and > 0.");
+  }
+  if (config.max_iterations <= 0) {
+    throw std::invalid_argument("solvePCG: max_iterations must be > 0.");
+  }
   if (config.preconditioner == PreconditionerType::SSOR &&
-      (config.ssor_omega <= 0.0 || config.ssor_omega >= 2.0)) {
-    throw std::invalid_argument("solvePCG: ssor_omega must be strictly in (0, 2).");
+      (!std::isfinite(config.ssor_omega) ||
+       config.ssor_omega <= 0.0 || config.ssor_omega >= 2.0)) {
+    throw std::invalid_argument("solvePCG: ssor_omega must be finite and in (0, 2).");
   }
 
   auto t_start = std::chrono::steady_clock::now();
@@ -177,6 +184,12 @@ LinearSolverStats solvePCG(const CSRMatrix& A,
     }
 
     rel_res = norm2(r) / norm_b;
+    if (!std::isfinite(rel_res)) {
+      stats.converged = false;
+      stats.iterations = iter;
+      stats.relative_residual = rel_res;
+      break;
+    }
     if (rel_res < config.tolerance) {
       stats.converged = true;
       stats.iterations = iter;
@@ -219,6 +232,12 @@ LinearSolverStats solveBiCGSTAB(const CSRMatrix& A,
   const int n = A.size();
   if (static_cast<int>(b.size()) != n) {
     throw std::invalid_argument("solveBiCGSTAB: RHS vector size mismatch.");
+  }
+  if (!std::isfinite(config.tolerance) || config.tolerance <= 0.0) {
+    throw std::invalid_argument("solveBiCGSTAB: tolerance must be finite and > 0.");
+  }
+  if (config.max_iterations <= 0) {
+    throw std::invalid_argument("solveBiCGSTAB: max_iterations must be > 0.");
   }
 
   auto t_start = std::chrono::steady_clock::now();
@@ -358,6 +377,10 @@ LinearSolverStats solveBiCGSTAB(const CSRMatrix& A,
     rel_res = norm2(r) / norm_b;
     stats.iterations = iter;
     stats.relative_residual = rel_res;
+    if (!std::isfinite(rel_res)) {
+      stats.converged = false;
+      break;
+    }
     if (rel_res < config.tolerance) {
       stats.converged = true;
       break;

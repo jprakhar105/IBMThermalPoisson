@@ -47,6 +47,9 @@ jobs:
       - name: Run 2D & 3D verification test suite
         run: ctest --test-dir build -C Release --output-on-failure
 
+      - name: Verify C++ and browser JS solver parity
+        run: node tests/test_js_cpp_parity.js "${{ matrix.bin_src }}"
+
       - name: Package pre-built binary
         shell: bash
         run: |
@@ -146,7 +149,7 @@ jobs:
           name: "Poisson Solver v2.0 (Pre-Built Binaries & Technical Report PDF)"
           make_latest: true
           body: |
-            Automated build of **Poisson Solver (`IBMThermalPoisson`)** verified against all 475 2D & 3D unit and convergence tests.
+            Automated build of **Poisson Solver (`IBMThermalPoisson`)** verified against all 549 2D & 3D C++ assertions, CLI/server checks, and C++/JS parity tests.
 
             - **Live Interactive 2D & 3D Web Solver**: https://jprakhar105.github.io/IBMThermalPoisson/
             - **Compiled Technical Report (PDF)**: https://jprakhar105.github.io/IBMThermalPoisson/technical_report.pdf (also attached below)

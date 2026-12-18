@@ -68,4 +68,12 @@ if(IBM_THERMAL_BUILD_TESTS)
   add_executable(ibm_thermal_tests tests/test_suite.cpp)
   target_link_libraries(ibm_thermal_tests PRIVATE ibm_thermal)
   add_test(NAME IBMThermalUnitAndConvergenceTests COMMAND ibm_thermal_tests)
+
+  find_package(Python3 COMPONENTS Interpreter QUIET)
+  if(Python3_Interpreter_FOUND)
+    add_test(
+      NAME IBMThermalCLIAndServerTests
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli_and_server.py $<TARGET_FILE:ibm_thermal_cli>
+    )
+  endif()
 endif()

@@ -86,8 +86,10 @@ double exactEllipseSDF(double px, double py, double a, double b) {
 
 CircleGeometry::CircleGeometry(double cx, double cy, double radius)
     : cx_(cx), cy_(cy), radius_(radius) {
-  if (radius <= 0.0) {
-    throw std::invalid_argument("CircleGeometry: radius must be strictly positive.");
+  if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(radius) ||
+      radius <= 0.0) {
+    throw std::invalid_argument(
+        "CircleGeometry: center must be finite and radius must be strictly positive.");
   }
 }
 
@@ -114,9 +116,11 @@ EllipseGeometry::EllipseGeometry(double cx, double cy, double semi_major,
       angle_rad_(angle_rad),
       cos_a_(std::cos(angle_rad)),
       sin_a_(std::sin(angle_rad)) {
-  if (semi_major <= 0.0 || semi_minor <= 0.0) {
+  if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(semi_major) ||
+      !std::isfinite(semi_minor) || !std::isfinite(angle_rad) ||
+      semi_major <= 0.0 || semi_minor <= 0.0) {
     throw std::invalid_argument(
-        "EllipseGeometry: semi-axes must be strictly positive.");
+        "EllipseGeometry: parameters must be finite and semi-axes strictly positive.");
   }
 }
 
@@ -149,9 +153,11 @@ RectangleGeometry::RectangleGeometry(double cx, double cy, double width,
       angle_rad_(angle_rad),
       cos_a_(std::cos(angle_rad)),
       sin_a_(std::sin(angle_rad)) {
-  if (width <= 0.0 || height <= 0.0) {
+  if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(width) ||
+      !std::isfinite(height) || !std::isfinite(angle_rad) ||
+      width <= 0.0 || height <= 0.0) {
     throw std::invalid_argument(
-        "RectangleGeometry: width and height must be strictly positive.");
+        "RectangleGeometry: parameters must be finite and width/height strictly positive.");
   }
 }
 
@@ -191,9 +197,11 @@ RoundedRectangleGeometry::RoundedRectangleGeometry(double cx, double cy,
       angle_rad_(angle_rad),
       cos_a_(std::cos(angle_rad)),
       sin_a_(std::sin(angle_rad)) {
-  if (width <= 0.0 || height <= 0.0) {
+  if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(width) ||
+      !std::isfinite(height) || !std::isfinite(corner_radius) ||
+      !std::isfinite(angle_rad) || width <= 0.0 || height <= 0.0) {
     throw std::invalid_argument(
-        "RoundedRectangleGeometry: width and height must be strictly positive.");
+        "RoundedRectangleGeometry: parameters must be finite and width/height strictly positive.");
   }
   if (corner_radius < 0.0 || corner_radius > std::min(hx_, hy_)) {
     throw std::invalid_argument(
@@ -229,9 +237,11 @@ std::string RoundedRectangleGeometry::name() const {
 AnnulusGeometry::AnnulusGeometry(double cx, double cy, double inner_radius,
                                  double outer_radius)
     : cx_(cx), cy_(cy), r_in_(inner_radius), r_out_(outer_radius) {
-  if (inner_radius <= 0.0 || outer_radius <= inner_radius) {
+  if (!std::isfinite(cx) || !std::isfinite(cy) ||
+      !std::isfinite(inner_radius) || !std::isfinite(outer_radius) ||
+      inner_radius <= 0.0 || outer_radius <= inner_radius) {
     throw std::invalid_argument(
-        "AnnulusGeometry: requires 0 < inner_radius < outer_radius.");
+        "AnnulusGeometry: requires finite center and 0 < inner_radius < outer_radius.");
   }
 }
 
@@ -412,8 +422,10 @@ TransformedGeometry::TransformedGeometry(GeometryPtr child, double tx, double ty
       angle_rad_(angle_rad),
       cos_a_(std::cos(angle_rad)),
       sin_a_(std::sin(angle_rad)) {
-  if (!child_) {
-    throw std::invalid_argument("TransformedGeometry: child cannot be null.");
+  if (!child_ || !std::isfinite(tx) || !std::isfinite(ty) ||
+      !std::isfinite(angle_rad)) {
+    throw std::invalid_argument(
+        "TransformedGeometry: child cannot be null and transform must be finite.");
   }
 }
 

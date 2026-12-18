@@ -30,7 +30,7 @@ namespace {
 
 void printUsage(const char* prog) {
   std::cout
-      << "IBMThermalPoisson — 2D & 3D Immersed Boundary Thermal Poisson FEM Solver\n\n"
+      << "IBMThermalPoisson - 2D & 3D Immersed Boundary Thermal Poisson FEM Solver\n\n"
       << "Usage:\n"
       << "  " << prog << " [options]\n\n"
       << "Options:\n"
@@ -43,27 +43,28 @@ void printUsage(const char* prog) {
       << "  --cx <double>         Immersed body center X (default: 0.0)\n"
       << "  --cy <double>         Immersed body center Y (default: 0.0)\n"
       << "  --cz <double>         Immersed body center Z in 3D (default: 0.0)\n"
-      << "  --radius <double>     Characteristic body radius / half-size (default: 0.5)\n"
+      << "  --radius <double>     Characteristic body radius > 0 (default: 0.5)\n"
       << "  --angle <double>      2D rotation angle in degrees (default: 0.0)\n"
       << "  --csg-spec <str>      Semicolon-separated CSG recipe: op:shape:cx:cy:cz:r:angle\n"
       << "                        where op is base | union | smooth_union | diff | intersect\n"
       << "  --element <type>      Finite element type:\n"
-      << "                        2D: Q1 | Q2 | P1 | P2  (default: Q2)\n"
+      << "                        2D: Q1 | Q2 | P1 | P2  (default: Q1)\n"
       << "                        3D: H1 | H2 | T1       (default: H1)\n"
       << "  --nx <int>            Elements along x (default: 40 in 2D, 12 in 3D)\n"
       << "  --ny <int>            Elements along y (default: same as nx)\n"
       << "  --nz <int>            Elements along z in 3D (default: same as nx)\n"
-      << "  --k1 <double>         Inner body thermal conductivity (default: 1.0)\n"
-      << "  --k2 <double>         Outer matrix thermal conductivity (default: 10.0)\n"
-      << "  --interface <model>   IBM interface model (default: diffuse_cosine):\n"
-      << "                        diffuse_cosine | diffuse_tanh | sharp_gauss | sharp_element\n"
-      << "  --eps-factor <double> Diffuse half-width factor eps/h (default: 2.0 in 2D, 1.5 in 3D)\n"
+      << "  --k1 <double>         Inner body thermal conductivity > 0 (default: 1.0)\n"
+      << "  --k2 <double>         Outer matrix thermal conductivity > 0 (default: 10.0)\n"
+      << "  --interface <model>   IBM interface model (default: sharp_gauss):\n"
+      << "                        sharp_gauss | diffuse_cosine | diffuse_tanh | sharp_element\n"
+      << "  --eps-factor <double> Diffuse half-width factor eps/h > 0 (default: 2.0 in 2D, 1.5 in 3D)\n"
       << "  --blending <rule>     Conductivity blending (default: arithmetic):\n"
       << "                        arithmetic | harmonic\n"
       << "  --solver <type>       Linear solver: cg | bicgstab (default: cg)\n"
       << "  --precond <type>      CG preconditioner: none | jacobi | ssor (default: ssor)\n"
       << "  --omega <double>      SSOR relaxation parameter in (0,2) (default: 1.2)\n"
-      << "  --tol <double>        Solver relative residual tolerance (default: 1e-12)\n"
+      << "  --tol <double>        Solver relative residual tolerance > 0 (default: 1e-12)\n"
+      << "  --max-iters <int>     Maximum Krylov iterations > 0 (default: 20000)\n"
       << "  --bc <preset>         Boundary preset (default: benchmark):\n"
       << "                        benchmark | heated_plate | heated_body | convective\n"
       << "  --t-body <double>     Target body/hot-wall temperature (default: 100.0)\n"
@@ -73,6 +74,24 @@ void printUsage(const char* prog) {
       << "  --output <prefix>     Output file prefix for .csv and .vtk (default: results_ibm)\n"
       << "  --json-summary <path> Optional JSON summary file path (used by Web GUI)\n"
       << "  --help                Display this help message\n";
+}
+
+double parseFiniteDouble(const std::string& label, const std::string& raw) {
+  std::size_t pos = 0;
+  double val = std::stod(raw, &pos);
+  if (pos != raw.size() || !std::isfinite(val)) {
+    throw std::invalid_argument(label + " must be a finite number (got: " + raw + ").");
+  }
+  return val;
+}
+
+int parsePositiveInt(const std::string& label, const std::string& raw) {
+  std::size_t pos = 0;
+  int val = std::stoi(raw, &pos);
+  if (pos != raw.size() || val <= 0) {
+    throw std::invalid_argument(label + " must be a positive integer (got: " + raw + ").");
+  }
+  return val;
 }
 
 std::string jsonEscape(const std::string& s) {
@@ -88,8 +107,13 @@ std::string jsonEscape(const std::string& s) {
 
 GeometryPtr buildGeometry2D(const std::string& name, double cx, double cy,
                             double radius, double angle_deg) {
+  if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(radius) ||
+      !std::isfinite(angle_deg) || radius <= 0.0) {
+    throw std::invalid_argument(
+        "2D geometry requires finite parameters and radius > 0.");
+  }
   const double rad = angle_deg * kPi / 180.0;
-  const double r = std::max(0.05, radius);
+  const double r = radius;
 
   if (name == "circle") {
     return std::make_shared<CircleGeometry>(cx, cy, r);
@@ -127,7 +151,12 @@ GeometryPtr buildGeometry2D(const std::string& name, double cx, double cy,
 
 Geometry3DPtr buildGeometry3D(const std::string& name, double cx, double cy,
                               double cz, double radius) {
-  const double r = std::max(0.05, radius);
+  if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(cz) ||
+      !std::isfinite(radius) || radius <= 0.0) {
+    throw std::invalid_argument(
+        "3D geometry requires finite parameters and radius > 0.");
+  }
+  const double r = radius;
 
   if (name == "sphere") {
     return std::make_shared<SphereGeometry3D>(cx, cy, cz, r);
@@ -194,8 +223,11 @@ GeometryPtr buildCustomCSG2D(const std::string& spec) {
       throw std::invalid_argument("Invalid 2D CSG term (need op:shape:cx:cy:cz:r:angle): " + term);
     }
     const std::string& op = tok[0];
-    auto part = buildGeometry2D(tok[1], std::stod(tok[2]), std::stod(tok[3]),
-                                std::stod(tok[5]), std::stod(tok[6]));
+    auto part = buildGeometry2D(tok[1],
+                                parseFiniteDouble("csg cx", tok[2]),
+                                parseFiniteDouble("csg cy", tok[3]),
+                                parseFiniteDouble("csg radius", tok[5]),
+                                parseFiniteDouble("csg angle", tok[6]));
     if (!acc || op == "base") {
       acc = part;
     } else if (op == "union") {
@@ -237,8 +269,11 @@ Geometry3DPtr buildCustomCSG3D(const std::string& spec) {
       throw std::invalid_argument("Invalid 3D CSG term (need op:shape:cx:cy:cz:r:angle): " + term);
     }
     const std::string& op = tok[0];
-    auto part = buildGeometry3D(tok[1], std::stod(tok[2]), std::stod(tok[3]),
-                                std::stod(tok[4]), std::stod(tok[5]));
+    auto part = buildGeometry3D(tok[1],
+                                parseFiniteDouble("csg cx", tok[2]),
+                                parseFiniteDouble("csg cy", tok[3]),
+                                parseFiniteDouble("csg cz", tok[4]),
+                                parseFiniteDouble("csg radius", tok[5]));
     if (!acc || op == "base") {
       acc = part;
     } else if (op == "union") {
@@ -352,7 +387,7 @@ int main(int argc, char* argv[]) {
     double cx = 0.0, cy = 0.0, cz = 0.0, radius = 0.5, angle_deg = 0.0;
     double k1 = 1.0, k2 = 10.0, eps_factor = 2.0, const_source = 0.0;
     double t_body = 100.0, t_fluid = 20.0;
-    InterfaceModel iface = InterfaceModel::DiffuseCosine;
+    InterfaceModel iface = InterfaceModel::SharpGaussPoint;
     ConductivityBlending blending = ConductivityBlending::Arithmetic;
     LinearSolverConfig lin_cfg;
     lin_cfg.verbose = true;
@@ -370,43 +405,43 @@ int main(int argc, char* argv[]) {
         printUsage(argv[0]);
         return 0;
       } else if (arg == "--dim") {
-        dim = std::stoi(requireVal(arg));
+        dim = parsePositiveInt(arg, requireVal(arg));
         if (dim != 2 && dim != 3) {
           throw std::invalid_argument("--dim must be 2 or 3.");
         }
       } else if (arg == "--geometry") {
         geom_name = requireVal(arg);
       } else if (arg == "--cx") {
-        cx = std::stod(requireVal(arg));
+        cx = parseFiniteDouble(arg, requireVal(arg));
       } else if (arg == "--cy") {
-        cy = std::stod(requireVal(arg));
+        cy = parseFiniteDouble(arg, requireVal(arg));
       } else if (arg == "--cz") {
-        cz = std::stod(requireVal(arg));
+        cz = parseFiniteDouble(arg, requireVal(arg));
       } else if (arg == "--radius") {
-        radius = std::stod(requireVal(arg));
+        radius = parseFiniteDouble(arg, requireVal(arg));
       } else if (arg == "--angle") {
-        angle_deg = std::stod(requireVal(arg));
+        angle_deg = parseFiniteDouble(arg, requireVal(arg));
       } else if (arg == "--csg-spec") {
         csg_spec = requireVal(arg);
       } else if (arg == "--element") {
         elem_str = requireVal(arg);
       } else if (arg == "--nx") {
-        nx = std::stoi(requireVal(arg));
+        nx = parsePositiveInt(arg, requireVal(arg));
         nx_set = true;
       } else if (arg == "--ny") {
-        ny = std::stoi(requireVal(arg));
+        ny = parsePositiveInt(arg, requireVal(arg));
         ny_set = true;
       } else if (arg == "--nz") {
-        nz = std::stoi(requireVal(arg));
+        nz = parsePositiveInt(arg, requireVal(arg));
         nz_set = true;
       } else if (arg == "--k1") {
-        k1 = std::stod(requireVal(arg));
+        k1 = parseFiniteDouble(arg, requireVal(arg));
       } else if (arg == "--k2") {
-        k2 = std::stod(requireVal(arg));
+        k2 = parseFiniteDouble(arg, requireVal(arg));
       } else if (arg == "--interface") {
         iface = parseInterface(requireVal(arg));
       } else if (arg == "--eps-factor") {
-        eps_factor = std::stod(requireVal(arg));
+        eps_factor = parseFiniteDouble(arg, requireVal(arg));
         eps_set = true;
       } else if (arg == "--blending") {
         blending = parseBlending(requireVal(arg));
@@ -415,17 +450,19 @@ int main(int argc, char* argv[]) {
       } else if (arg == "--precond") {
         lin_cfg.preconditioner = parsePrecond(requireVal(arg));
       } else if (arg == "--omega") {
-        lin_cfg.ssor_omega = std::stod(requireVal(arg));
+        lin_cfg.ssor_omega = parseFiniteDouble(arg, requireVal(arg));
       } else if (arg == "--tol") {
-        lin_cfg.tolerance = std::stod(requireVal(arg));
+        lin_cfg.tolerance = parseFiniteDouble(arg, requireVal(arg));
+      } else if (arg == "--max-iters") {
+        lin_cfg.max_iterations = parsePositiveInt(arg, requireVal(arg));
       } else if (arg == "--bc") {
         bc_preset = requireVal(arg);
       } else if (arg == "--t-body") {
-        t_body = std::stod(requireVal(arg));
+        t_body = parseFiniteDouble(arg, requireVal(arg));
       } else if (arg == "--t-fluid") {
-        t_fluid = std::stod(requireVal(arg));
+        t_fluid = parseFiniteDouble(arg, requireVal(arg));
       } else if (arg == "--source") {
-        const_source = std::stod(requireVal(arg));
+        const_source = parseFiniteDouble(arg, requireVal(arg));
       } else if (arg == "--convergence") {
         run_convergence = true;
       } else if (arg == "--output") {
@@ -437,12 +474,29 @@ int main(int argc, char* argv[]) {
       }
     }
 
+    if (radius <= 0.0) {
+      throw std::invalid_argument("--radius must be strictly positive.");
+    }
+    if (eps_factor <= 0.0) {
+      throw std::invalid_argument("--eps-factor must be strictly positive.");
+    }
+    if (k1 <= 0.0 || k2 <= 0.0) {
+      throw std::invalid_argument("--k1 and --k2 must be strictly positive.");
+    }
+    if (lin_cfg.tolerance <= 0.0) {
+      throw std::invalid_argument("--tol must be strictly positive.");
+    }
+    if (lin_cfg.ssor_omega <= 0.0 || lin_cfg.ssor_omega >= 2.0) {
+      throw std::invalid_argument("--omega must be strictly in (0, 2).");
+    }
+
     const std::string csv_path = output_prefix + ".csv";
     const std::string vtk_path = output_prefix + ".vtk";
+    bool all_converged = true;
 
     if (dim == 2) {
       if (geom_name.empty()) geom_name = "circle";
-      if (elem_str.empty()) elem_str = "Q2";
+      if (elem_str.empty()) elem_str = "Q1";
       if (!nx_set) nx = 40;
       if (!ny_set) ny = nx;
       if (!eps_set) eps_factor = 2.0;
@@ -490,7 +544,7 @@ int main(int argc, char* argv[]) {
       }
 
       std::cout << "============================================================\n";
-      std::cout << " IBMThermalPoisson (2D) — Immersed Boundary FEM Solver\n";
+      std::cout << " IBMThermalPoisson (2D) - Immersed Boundary FEM Solver\n";
       std::cout << "============================================================\n";
       std::cout << " Geometry   : " << config.geometry->name() << "\n";
       std::cout << " Element    : " << to_string(config.element_type) << "\n";
@@ -513,6 +567,7 @@ int main(int argc, char* argv[]) {
           config.ny = n;
           config.linear_solver.verbose = false;
           auto res = ThermalPoissonSolver::solve(config);
+          if (!res.solver_stats.converged) all_converged = false;
           double h = res.mesh.characteristicSpacing();
           double err = res.relative_l2_error.value_or(0.0);
           double max_e = res.max_abs_error.value_or(0.0);
@@ -537,6 +592,7 @@ int main(int argc, char* argv[]) {
         writeVTK(vtk_path, last_res);
       } else {
         auto res = ThermalPoissonSolver::solve(config);
+          if (!res.solver_stats.converged) all_converged = false;
         std::cout << " Mesh       : " << config.nx << "x" << config.ny << " ("
                   << res.mesh.numElements() << " elements, "
                   << res.mesh.numNodes() << " DOFs, " << res.matrix_nnz << " nnz)\n";
@@ -621,7 +677,7 @@ int main(int argc, char* argv[]) {
       }
 
       std::cout << "============================================================\n";
-      std::cout << " IBMThermalPoisson (3D) — Immersed Boundary FEM Solver\n";
+      std::cout << " IBMThermalPoisson (3D) - Immersed Boundary FEM Solver\n";
       std::cout << "============================================================\n";
       std::cout << " Geometry   : " << config.geometry->name() << "\n";
       std::cout << " Element    : " << to_string(config.element_type) << "\n";
@@ -645,6 +701,7 @@ int main(int argc, char* argv[]) {
           config.nz = n;
           config.linear_solver.verbose = false;
           auto res = ThermalPoissonSolver3D::solve(config);
+          if (!res.solver_stats.converged) all_converged = false;
           double h = res.mesh.characteristicSpacing();
           double err = res.relative_l2_error.value_or(0.0);
           double max_e = res.max_abs_error.value_or(0.0);
@@ -669,6 +726,7 @@ int main(int argc, char* argv[]) {
         writeVTK3D(vtk_path, last_res);
       } else {
         auto res = ThermalPoissonSolver3D::solve(config);
+          if (!res.solver_stats.converged) all_converged = false;
         std::cout << " Mesh       : " << config.nx << "x" << config.ny << "x"
                   << config.nz << " (" << res.mesh.numElements() << " elements, "
                   << res.mesh.numNodes() << " DOFs, " << res.matrix_nnz << " nnz)\n";
@@ -702,6 +760,10 @@ int main(int argc, char* argv[]) {
                 << peak_mb << " MB\n";
     }
     std::cout << "============================================================\n";
+    if (!all_converged) {
+      std::cerr << "Warning: Linear solver did not converge to the requested tolerance.\n";
+      return 2;
+    }
     return 0;
   } catch (const std::exception& ex) {
     std::cerr << "Error: " << ex.what() << "\n";

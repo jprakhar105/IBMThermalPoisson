@@ -179,9 +179,28 @@ void applyDirichletSymmetric3D(const Mesh3D& mesh,
 }  // namespace
 
 SimulationResult3D ThermalPoissonSolver3D::solve(const SimulationConfig3D& config) {
-  if (config.assembly.k_inner <= 0.0 || config.assembly.k_outer <= 0.0) {
+  if (!std::isfinite(config.x_min) || !std::isfinite(config.x_max) ||
+      !std::isfinite(config.y_min) || !std::isfinite(config.y_max) ||
+      !std::isfinite(config.z_min) || !std::isfinite(config.z_max) ||
+      config.x_min >= config.x_max || config.y_min >= config.y_max ||
+      config.z_min >= config.z_max) {
     throw std::invalid_argument(
-        "ThermalPoissonSolver3D::solve: k_inner and k_outer must be > 0.");
+        "ThermalPoissonSolver3D::solve: domain bounds must be finite with min < max.");
+  }
+  if (!std::isfinite(config.assembly.k_inner) ||
+      !std::isfinite(config.assembly.k_outer) ||
+      config.assembly.k_inner <= 0.0 || config.assembly.k_outer <= 0.0) {
+    throw std::invalid_argument(
+        "ThermalPoissonSolver3D::solve: k_inner and k_outer must be finite and > 0.");
+  }
+  if (!std::isfinite(config.assembly.interface_width_factor) ||
+      config.assembly.interface_width_factor <= 0.0) {
+    throw std::invalid_argument(
+        "ThermalPoissonSolver3D::solve: interface_width_factor must be finite and > 0.");
+  }
+  if (!std::isfinite(config.assembly.body_temperature)) {
+    throw std::invalid_argument(
+        "ThermalPoissonSolver3D::solve: body_temperature must be finite.");
   }
 
   SimulationResult3D result;
@@ -311,6 +330,9 @@ SimulationResult3D ThermalPoissonSolver3D::solve(const SimulationConfig3D& confi
       const double src = config.assembly.heat_source
                              ? config.assembly.heat_source(x_gp, y_gp, z_gp)
                              : 0.0;
+      // Row-sum lumped penalty for linear 3D elements (H1, T1) eliminates
+      // overshoot above T_body; quadratic H2 retains the consistent penalty form.
+      const bool lump_penalty = (result.mesh.polynomialOrder() == 1);
       const double penalty_coeff =
           (config.geometry && config.assembly.enforce_body_temperature && phi_gp > 1e-6)
               ? (1.0e4 * std::max(config.assembly.k_inner, config.assembly.k_outer) / (h * h)) * phi_gp
@@ -322,12 +344,19 @@ SimulationResult3D ThermalPoissonSolver3D::solve(const SimulationConfig3D& confi
         fe[static_cast<std::size_t>(i)] +=
             Ni * (src + penalty_coeff * config.assembly.body_temperature) * w_detJ;
 
+        if (lump_penalty && penalty_coeff > 0.0) {
+          Ke[static_cast<std::size_t>(i * n_en + i)] +=
+              penalty_coeff * Ni * w_detJ;
+        }
+
         for (int j = 0; j < n_en; ++j) {
           const double Nj = sh.N[static_cast<std::size_t>(j)];
           const auto& gj = dNdx[static_cast<std::size_t>(j)];
-          Ke[static_cast<std::size_t>(i * n_en + j)] +=
-              (k_gp * (gi[0] * gj[0] + gi[1] * gj[1] + gi[2] * gj[2]) +
-               penalty_coeff * Ni * Nj) * w_detJ;
+          double entry = k_gp * (gi[0] * gj[0] + gi[1] * gj[1] + gi[2] * gj[2]);
+          if (!lump_penalty) {
+            entry += penalty_coeff * Ni * Nj;
+          }
+          Ke[static_cast<std::size_t>(i * n_en + j)] += entry * w_detJ;
         }
       }
     }

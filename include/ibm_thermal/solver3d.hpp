@@ -8,6 +8,7 @@
 #define IBM_THERMAL_SOLVER3D_HPP
 
 #include <array>
+#include <cmath>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -105,9 +106,9 @@ struct FaceBoundaryCondition3D {
    *   std::invalid_argument: If h <= 0.
    */
   static FaceBoundaryCondition3D robin(double h, ScalarField3D t_inf_func) {
-    if (h <= 0.0) {
+    if (!std::isfinite(h) || h <= 0.0) {
       throw std::invalid_argument(
-          "FaceBoundaryCondition3D::robin: convective coefficient h must be > 0.");
+          "FaceBoundaryCondition3D::robin: convective coefficient h must be finite and > 0.");
     }
     FaceBoundaryCondition3D bc;
     bc.type = BCType::Robin;
@@ -165,7 +166,7 @@ struct BoundaryConditionSet3D {
 struct AssemblyConfig3D {
   double k_inner = 1.0;
   double k_outer = 10.0;
-  InterfaceModel interface_model = InterfaceModel::DiffuseCosine;
+  InterfaceModel interface_model = InterfaceModel::SharpGaussPoint;
   ConductivityBlending blending = ConductivityBlending::Arithmetic;
   double interface_width_factor = 1.5;
   int quadrature_order = 0;  ///< 0 = recommended default per element type.

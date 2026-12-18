@@ -136,9 +136,19 @@ AssembledSystem assembleThermalSystem(const Mesh2D& mesh,
                                       const GeometryPtr& geometry,
                                       const BoundaryConditionSet& bcs,
                                       const AssemblyConfig& config) {
-  if (config.k_inner <= 0.0 || config.k_outer <= 0.0) {
+  if (!std::isfinite(config.k_inner) || !std::isfinite(config.k_outer) ||
+      config.k_inner <= 0.0 || config.k_outer <= 0.0) {
     throw std::invalid_argument(
-        "assembleThermalSystem: k_inner and k_outer must be strictly positive.");
+        "assembleThermalSystem: k_inner and k_outer must be finite and strictly positive.");
+  }
+  if (!std::isfinite(config.interface_width_factor) ||
+      config.interface_width_factor <= 0.0) {
+    throw std::invalid_argument(
+        "assembleThermalSystem: interface_width_factor must be finite and strictly positive.");
+  }
+  if (!std::isfinite(config.body_temperature)) {
+    throw std::invalid_argument(
+        "assembleThermalSystem: body_temperature must be finite.");
   }
 
   auto t_start = std::chrono::steady_clock::now();
@@ -271,6 +281,10 @@ AssembledSystem assembleThermalSystem(const Mesh2D& mesh,
       const double src = config.heat_source ? config.heat_source(x_gp, y_gp) : 0.0;
 
       // Optional IBM Dirichlet penalty term: gamma * phi * (T - T_body) = 0.
+      // Row-sum lumping is applied to linear elements (Q1, P1) to preserve the
+      // discrete maximum principle and prevent temperature overshoot above T_body.
+      // Quadratic elements (Q2, P2) retain the consistent mass form.
+      const bool lump_penalty = (mesh.polynomialOrder() == 1);
       const double penalty_coeff =
           (geometry && config.enforce_body_temperature && phi_gp > 1e-6)
               ? (1.0e4 * std::max(config.k_inner, config.k_outer) / (h * h)) * phi_gp
@@ -283,13 +297,20 @@ AssembledSystem assembleThermalSystem(const Mesh2D& mesh,
         fe[static_cast<std::size_t>(i)] +=
             Ni * (src + penalty_coeff * config.body_temperature) * w_detJ;
 
+        if (lump_penalty && penalty_coeff > 0.0) {
+          Ke[static_cast<std::size_t>(i * n_en + i)] +=
+              penalty_coeff * Ni * w_detJ;
+        }
+
         for (int j = 0; j < n_en; ++j) {
           const double Nj = sh.N[static_cast<std::size_t>(j)];
           const double dNj_dx = dNdx[static_cast<std::size_t>(j)][0];
           const double dNj_dy = dNdx[static_cast<std::size_t>(j)][1];
-          Ke[static_cast<std::size_t>(i * n_en + j)] +=
-              (k_gp * (dNi_dx * dNj_dx + dNi_dy * dNj_dy) +
-               penalty_coeff * Ni * Nj) * w_detJ;
+          double entry = k_gp * (dNi_dx * dNj_dx + dNi_dy * dNj_dy);
+          if (!lump_penalty) {
+            entry += penalty_coeff * Ni * Nj;
+          }
+          Ke[static_cast<std::size_t>(i * n_en + j)] += entry * w_detJ;
         }
       }
     }

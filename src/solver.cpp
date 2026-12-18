@@ -8,12 +8,19 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 #include "ibm_thermal/finite_element.hpp"
 
 namespace ibm_thermal {
 
 SimulationResult ThermalPoissonSolver::solve(const SimulationConfig& config) {
+  if (!std::isfinite(config.x_min) || !std::isfinite(config.x_max) ||
+      !std::isfinite(config.y_min) || !std::isfinite(config.y_max) ||
+      config.x_min >= config.x_max || config.y_min >= config.y_max) {
+    throw std::invalid_argument(
+        "ThermalPoissonSolver::solve: domain bounds must be finite with min < max.");
+  }
   SimulationResult result;
 
   // 1. Generate structured background mesh.

@@ -32,7 +32,7 @@ struct SimulationConfig {
   // Mesh discretization.
   int nx = 40;
   int ny = 40;
-  ElementType element_type = ElementType::Q2;
+  ElementType element_type = ElementType::Q1;
 
   // Immersed geometry (nullptr => homogeneous domain with k_outer).
   GeometryPtr geometry = std::make_shared<CircleGeometry>(0.0, 0.0, 0.5);
