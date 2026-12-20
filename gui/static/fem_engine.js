@@ -1044,33 +1044,47 @@
       }
     }
 
-    // Robin convective BC on XMax face
+    // Robin convective BC on XMax face (matches C++ Mesh3D boundary patch traces)
     if (params.bc === "convective") {
-      const patchType = elemType === "H2" ? "Q2" : "Q1";
+      const patchType = elemType === "H2" ? "Q2" : (elemType === "T1" ? "P1" : "Q1");
       const q2 = quad2D(patchType);
       const q2s = q2.map(q => shape2D(patchType, q[0], q[1]));
       const hConv = 5.0;
+      const dSbase = patchType === "P1" ? (h * h) : ((h * h) / 4);
+      const integratePatch = (patch) => {
+        for (let q = 0; q < q2.length; q++) {
+          const sh = q2s[q], dS = dSbase * q2[q][2];
+          for (let a = 0; a < patch.length; a++) {
+            F[patch[a]] += hConv * sh.N[a] * tFluid * dS;
+            const row = rowMaps[patch[a]];
+            for (let b = 0; b < patch.length; b++) {
+              row.set(patch[b], (row.get(patch[b]) || 0) + hConv * sh.N[a] * sh.N[b] * dS);
+            }
+          }
+        }
+      };
       for (let kz = 0; kz < nz; kz++) {
         for (let jy = 0; jy < ny; jy++) {
-          const patch = patchType === "Q1"
-            ? [nodeId(nnx - 1, jy, kz), nodeId(nnx - 1, jy + 1, kz), nodeId(nnx - 1, jy + 1, kz + 1), nodeId(nnx - 1, jy, kz + 1)]
-            : [
-                nodeId(nnx - 1, 2 * jy, 2 * kz), nodeId(nnx - 1, 2 * jy + 2, 2 * kz),
-                nodeId(nnx - 1, 2 * jy + 2, 2 * kz + 2), nodeId(nnx - 1, 2 * jy, 2 * kz + 2),
-                nodeId(nnx - 1, 2 * jy + 1, 2 * kz), nodeId(nnx - 1, 2 * jy + 2, 2 * kz + 1),
-                nodeId(nnx - 1, 2 * jy + 1, 2 * kz + 2), nodeId(nnx - 1, 2 * jy, 2 * kz + 1),
-                nodeId(nnx - 1, 2 * jy + 1, 2 * kz + 1)
-              ];
-          const dSbase = (h * h) / 4; // face Jacobian for axis-aligned [-1,1]^2 patch
-          for (let q = 0; q < q2.length; q++) {
-            const sh = q2s[q], dS = dSbase * q2[q][2];
-            for (let a = 0; a < patch.length; a++) {
-              F[patch[a]] += hConv * sh.N[a] * tFluid * dS;
-              const row = rowMaps[patch[a]];
-              for (let b = 0; b < patch.length; b++) {
-                row.set(patch[b], (row.get(patch[b]) || 0) + hConv * sh.N[a] * sh.N[b] * dS);
-              }
-            }
+          if (patchType === "P1") {
+            const p00 = nodeId(nnx - 1, jy, kz);
+            const p10 = nodeId(nnx - 1, jy + 1, kz);
+            const p11 = nodeId(nnx - 1, jy + 1, kz + 1);
+            const p01 = nodeId(nnx - 1, jy, kz + 1);
+            integratePatch([p00, p10, p11]);
+            integratePatch([p00, p11, p01]);
+          } else if (patchType === "Q1") {
+            integratePatch([
+              nodeId(nnx - 1, jy, kz), nodeId(nnx - 1, jy + 1, kz),
+              nodeId(nnx - 1, jy + 1, kz + 1), nodeId(nnx - 1, jy, kz + 1)
+            ]);
+          } else {
+            integratePatch([
+              nodeId(nnx - 1, 2 * jy, 2 * kz), nodeId(nnx - 1, 2 * jy + 2, 2 * kz),
+              nodeId(nnx - 1, 2 * jy + 2, 2 * kz + 2), nodeId(nnx - 1, 2 * jy, 2 * kz + 2),
+              nodeId(nnx - 1, 2 * jy + 1, 2 * kz), nodeId(nnx - 1, 2 * jy + 2, 2 * kz + 1),
+              nodeId(nnx - 1, 2 * jy + 1, 2 * kz + 2), nodeId(nnx - 1, 2 * jy, 2 * kz + 1),
+              nodeId(nnx - 1, 2 * jy + 1, 2 * kz + 1)
+            ]);
           }
         }
       }

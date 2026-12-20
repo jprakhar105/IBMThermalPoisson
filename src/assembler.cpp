@@ -199,6 +199,7 @@ AssembledSystem assembleThermalSystem(const Mesh2D& mesh,
 
     // Optional element-wise piecewise conductivity evaluated at element centroid.
     double k_elem_const = config.k_outer;
+    double phi_elem_const = 0.0;
     if (geometry && config.interface_model == InterfaceModel::SharpElementWise) {
       double cx = 0.0;
       double cy = 0.0;
@@ -210,9 +211,9 @@ AssembledSystem assembleThermalSystem(const Mesh2D& mesh,
       cx /= static_cast<double>(n_en);
       cy /= static_cast<double>(n_en);
       double d_c = geometry->signedDistance(cx, cy);
-      double phi_c = (d_c < 0.0) ? 1.0 : 0.0;
-      k_elem_const = evaluateConductivity(phi_c, config.k_inner, config.k_outer,
-                                          config.blending);
+      phi_elem_const = (d_c < 0.0) ? 1.0 : 0.0;
+      k_elem_const = evaluateConductivity(phi_elem_const, config.k_inner,
+                                          config.k_outer, config.blending);
     }
 
     for (std::size_t q = 0; q < quad.size(); ++q) {
@@ -263,7 +264,7 @@ AssembledSystem assembleThermalSystem(const Mesh2D& mesh,
       if (geometry) {
         if (config.interface_model == InterfaceModel::SharpElementWise) {
           k_gp = k_elem_const;
-          phi_gp = (k_elem_const == config.k_inner) ? 1.0 : 0.0;
+          phi_gp = phi_elem_const;
         } else if (config.interface_model == InterfaceModel::SharpGaussPoint) {
           double d_gp = geometry->signedDistance(x_gp, y_gp);
           phi_gp = (d_gp < 0.0) ? 1.0 : 0.0;

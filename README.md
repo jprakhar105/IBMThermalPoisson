@@ -73,7 +73,7 @@ IBMThermalPoisson/
 ├── examples/
 │   └── custom_csg_example.cpp         # C++ API example with composite geometry
 └── tests/
-    ├── test_suite.cpp                 # 549-check 2D & 3D C++ verification suite
+    ├── test_suite.cpp                 # 820-check 2D & 3D C++ verification suite
     ├── test_cli_and_server.py         # End-to-end CLI and hardened server tests
     └── test_js_cpp_parity.js          # C++ vs. browser JS numerical parity test
 ```

@@ -586,6 +586,307 @@ void test3DManufacturedAndSphereIBM() {
                "3D Spherical IBM L2 convergence rate >= 0.60");
 }
 
+void testMathematicalInvariantsAndExactPhysics() {
+  // 1. Exact polynomial degree integration for 1D, 2D triangle, and 3D tet quadrature.
+  auto factorial = [](int n) -> double {
+    double f = 1.0;
+    for (int i = 2; i <= n; ++i) f *= static_cast<double>(i);
+    return f;
+  };
+
+  for (int n = 1; n <= 5; ++n) {
+    auto q1 = getGaussLegendre1D(n);
+    for (int m = 0; m <= 2 * n - 1; ++m) {
+      double num = 0.0;
+      for (const auto& qp : q1) num += qp.weight * std::pow(qp.xi, m);
+      double exact = (m % 2 == 0) ? (2.0 / static_cast<double>(m + 1)) : 0.0;
+      checkNear(num, exact, 1e-13,
+                "1D Gauss-Legendre n=" + std::to_string(n) +
+                    " exact on x^" + std::to_string(m));
+    }
+  }
+
+  // 2D Dunavant rules: tier 2 (deg 2), tier 4 (deg 4), tier 5 (deg 5).
+  const std::vector<std::pair<int, int>> tri_tiers = {{2, 2}, {4, 4}, {5, 5}};
+  for (const auto& [tier, deg] : tri_tiers) {
+    auto qtri = getQuadratureRule2D(ElementType::P2, tier);
+    for (int a = 0; a <= deg; ++a) {
+      for (int b = 0; a + b <= deg; ++b) {
+        double num = 0.0;
+        for (const auto& qp : qtri) {
+          num += qp.weight * std::pow(qp.xi, a) * std::pow(qp.eta, b);
+        }
+        double exact = factorial(a) * factorial(b) / factorial(a + b + 2);
+        checkNear(num, exact, 1e-12,
+                  "2D Dunavant tier=" + std::to_string(tier) +
+                      " exact on xi^" + std::to_string(a) + "eta^" +
+                      std::to_string(b));
+      }
+    }
+  }
+
+  // 3D Keast 4-point tetrahedral rule: exact for all monomials up to degree 2.
+  auto qtet = getQuadratureRule3D(ElementType3D::T1, 2);
+  for (int a = 0; a <= 2; ++a) {
+    for (int b = 0; a + b <= 2; ++b) {
+      for (int c = 0; a + b + c <= 2; ++c) {
+        double num = 0.0;
+        for (const auto& qp : qtet) {
+          num += qp.weight * std::pow(qp.xi, a) * std::pow(qp.eta, b) *
+                 std::pow(qp.zeta, c);
+        }
+        double exact = factorial(a) * factorial(b) * factorial(c) /
+                       factorial(a + b + c + 3);
+        checkNear(num, exact, 1e-13,
+                  "3D Keast tet quadrature exact on deg " +
+                      std::to_string(a + b + c));
+      }
+    }
+  }
+
+  // 2. Shape function gradient finite-difference verification (all 2D & 3D types).
+  const double eps_fd = 1e-6;
+  for (ElementType t : {ElementType::Q1, ElementType::Q2,
+                        ElementType::P1, ElementType::P2}) {
+    const double xi = (t == ElementType::P1 || t == ElementType::P2) ? 0.23 : -0.31;
+    const double eta = (t == ElementType::P1 || t == ElementType::P2) ? 0.37 : 0.42;
+    auto sh = evaluateShape2D(t, xi, eta);
+    auto sh_px = evaluateShape2D(t, xi + eps_fd, eta);
+    auto sh_mx = evaluateShape2D(t, xi - eps_fd, eta);
+    auto sh_py = evaluateShape2D(t, xi, eta + eps_fd);
+    auto sh_my = evaluateShape2D(t, xi, eta - eps_fd);
+    for (std::size_t a = 0; a < sh.N.size(); ++a) {
+      double fd_x = (sh_px.N[a] - sh_mx.N[a]) / (2.0 * eps_fd);
+      double fd_y = (sh_py.N[a] - sh_my.N[a]) / (2.0 * eps_fd);
+      checkNear(sh.dN[a][0], fd_x, 1e-8, "2D dN/dxi FD match for " + to_string(t));
+      checkNear(sh.dN[a][1], fd_y, 1e-8, "2D dN/deta FD match for " + to_string(t));
+    }
+  }
+  for (ElementType3D t : {ElementType3D::H1, ElementType3D::H2, ElementType3D::T1}) {
+    const double xi = (t == ElementType3D::T1) ? 0.19 : -0.27;
+    const double eta = (t == ElementType3D::T1) ? 0.23 : 0.35;
+    const double zeta = (t == ElementType3D::T1) ? 0.17 : -0.18;
+    auto sh = evaluateShape3D(t, xi, eta, zeta);
+    auto sh_px = evaluateShape3D(t, xi + eps_fd, eta, zeta);
+    auto sh_mx = evaluateShape3D(t, xi - eps_fd, eta, zeta);
+    auto sh_py = evaluateShape3D(t, xi, eta + eps_fd, zeta);
+    auto sh_my = evaluateShape3D(t, xi, eta - eps_fd, zeta);
+    auto sh_pz = evaluateShape3D(t, xi, eta, zeta + eps_fd);
+    auto sh_mz = evaluateShape3D(t, xi, eta, zeta - eps_fd);
+    for (std::size_t a = 0; a < sh.N.size(); ++a) {
+      double fd_x = (sh_px.N[a] - sh_mx.N[a]) / (2.0 * eps_fd);
+      double fd_y = (sh_py.N[a] - sh_my.N[a]) / (2.0 * eps_fd);
+      double fd_z = (sh_pz.N[a] - sh_mz.N[a]) / (2.0 * eps_fd);
+      checkNear(sh.dN[a][0], fd_x, 1e-8, "3D dN/dxi FD match for " + to_string(t));
+      checkNear(sh.dN[a][1], fd_y, 1e-8, "3D dN/deta FD match for " + to_string(t));
+      checkNear(sh.dN[a][2], fd_z, 1e-8, "3D dN/dzeta FD match for " + to_string(t));
+    }
+  }
+
+  // 3. Exact 1D planar two-material jump (aligned interface at x = 0.5):
+  //    Verifies exact flux continuity k1 * T1' = k2 * T2' to machine precision.
+  const double k_left = 1.0, k_right = 10.0;
+  const double t_mid = k_right / (k_left + k_right);
+  auto exact_jump_2d = [t_mid](double x, double) {
+    return (x <= 0.5) ? (2.0 * t_mid * x)
+                      : (t_mid + 2.0 * (1.0 - t_mid) * (x - 0.5));
+  };
+  for (ElementType t : {ElementType::Q1, ElementType::Q2,
+                        ElementType::P1, ElementType::P2}) {
+    SimulationConfig jcfg;
+    jcfg.x_min = 0.0; jcfg.x_max = 1.0;
+    jcfg.y_min = 0.0; jcfg.y_max = 1.0;
+    jcfg.nx = 8; jcfg.ny = 8;
+    jcfg.element_type = t;
+    jcfg.geometry = std::make_shared<CustomGeometry>(
+        [](double x, double) { return x - 0.5; }, "LeftHalfPlane");
+    jcfg.assembly.k_inner = k_left;
+    jcfg.assembly.k_outer = k_right;
+    jcfg.assembly.interface_model = InterfaceModel::SharpGaussPoint;
+    jcfg.bcs.set(BoundaryEdge::West, EdgeBoundaryCondition::dirichletConst(0.0));
+    jcfg.bcs.set(BoundaryEdge::East, EdgeBoundaryCondition::dirichletConst(1.0));
+    jcfg.bcs.set(BoundaryEdge::South, EdgeBoundaryCondition::adiabatic());
+    jcfg.bcs.set(BoundaryEdge::North, EdgeBoundaryCondition::adiabatic());
+    jcfg.exact_solution = exact_jump_2d;
+    auto res = ThermalPoissonSolver::solve(jcfg);
+    check(res.solver_stats.converged, "2D planar jump converges for " + to_string(t));
+    checkLess(res.max_abs_error.value(), 1e-11,
+              "2D planar two-material flux continuity exact for " + to_string(t));
+  }
+
+  auto exact_jump_3d = [t_mid](double x, double, double) {
+    return (x <= 0.5) ? (2.0 * t_mid * x)
+                      : (t_mid + 2.0 * (1.0 - t_mid) * (x - 0.5));
+  };
+  for (ElementType3D t : {ElementType3D::H1, ElementType3D::H2, ElementType3D::T1}) {
+    SimulationConfig3D jcfg;
+    jcfg.x_min = 0.0; jcfg.x_max = 1.0;
+    jcfg.y_min = 0.0; jcfg.y_max = 1.0;
+    jcfg.z_min = 0.0; jcfg.z_max = 1.0;
+    jcfg.nx = jcfg.ny = jcfg.nz = 4;
+    jcfg.element_type = t;
+    jcfg.geometry = std::make_shared<CustomGeometry3D>(
+        [](double x, double, double) { return x - 0.5; }, "LeftHalfSpace");
+    jcfg.assembly.k_inner = k_left;
+    jcfg.assembly.k_outer = k_right;
+    jcfg.assembly.interface_model = InterfaceModel::SharpGaussPoint;
+    jcfg.bcs.set(BoundaryFace3D::XMin, FaceBoundaryCondition3D::dirichletConst(0.0));
+    jcfg.bcs.set(BoundaryFace3D::XMax, FaceBoundaryCondition3D::dirichletConst(1.0));
+    jcfg.bcs.set(BoundaryFace3D::YMin, FaceBoundaryCondition3D::adiabatic());
+    jcfg.bcs.set(BoundaryFace3D::YMax, FaceBoundaryCondition3D::adiabatic());
+    jcfg.bcs.set(BoundaryFace3D::ZMin, FaceBoundaryCondition3D::adiabatic());
+    jcfg.bcs.set(BoundaryFace3D::ZMax, FaceBoundaryCondition3D::adiabatic());
+    jcfg.exact_solution = exact_jump_3d;
+    auto res = ThermalPoissonSolver3D::solve(jcfg);
+    check(res.solver_stats.converged, "3D planar jump converges for " + to_string(t));
+    checkLess(res.max_abs_error.value(), 1e-11,
+              "3D planar two-material flux continuity exact for " + to_string(t));
+  }
+
+  // 4. Global energy conservation (Gauss divergence theorem) with heat source + Robin BC:
+  //    -k T'' = f on [0,1]^2, T(0)=0, -k T'(1) = h T(1), South/North adiabatic.
+  //    Exact T(x) = -(f/(2k)) x^2 + C x, C = f(k + h/2) / (k(k + h)).
+  {
+    const double k_val = 2.0, f_val = 6.0, h_conv = 4.0;
+    const double C = f_val * (k_val + 0.5 * h_conv) / (k_val * (k_val + h_conv));
+    auto exact_quad = [k_val, f_val, C](double x, double) {
+      return -(f_val / (2.0 * k_val)) * x * x + C * x;
+    };
+    SimulationConfig ecfg;
+    ecfg.x_min = 0.0; ecfg.x_max = 1.0;
+    ecfg.y_min = 0.0; ecfg.y_max = 1.0;
+    ecfg.nx = 8; ecfg.ny = 8;
+    ecfg.element_type = ElementType::Q2;
+    ecfg.geometry = nullptr;
+    ecfg.assembly.k_outer = k_val;
+    ecfg.assembly.heat_source = [f_val](double, double) { return f_val; };
+    ecfg.bcs.set(BoundaryEdge::West, EdgeBoundaryCondition::dirichletConst(0.0));
+    ecfg.bcs.set(BoundaryEdge::East,
+                 EdgeBoundaryCondition::robin(h_conv, [](double, double) { return 0.0; }));
+    ecfg.bcs.set(BoundaryEdge::South, EdgeBoundaryCondition::adiabatic());
+    ecfg.bcs.set(BoundaryEdge::North, EdgeBoundaryCondition::adiabatic());
+    ecfg.exact_solution = exact_quad;
+    auto res = ThermalPoissonSolver::solve(ecfg);
+    check(res.solver_stats.converged, "Energy balance Q2 heat-source + Robin converges");
+    checkLess(res.max_abs_error.value(), 1e-11,
+              "Q2 reproduces exact quadratic source+Robin field to machine precision");
+    // Outward flux: West (-k * (-T'(0)) = k * C) + East (h * T(1)) must equal integral(f) = f_val.
+    double t_east = exact_quad(1.0, 0.5);
+    double q_west_out = k_val * C;
+    double q_east_out = h_conv * t_east;
+    checkNear(q_west_out + q_east_out, f_val, 1e-12,
+              "Global energy conservation: boundary heat outflow == volumetric source");
+  }
+
+  // 5. Geometric symmetry / antisymmetry on centered 2D circle & 3D sphere benchmarks.
+  {
+    SimulationConfig scfg;
+    scfg.nx = 20; scfg.ny = 20;
+    scfg.element_type = ElementType::Q1;
+    scfg.geometry = std::make_shared<CircleGeometry>(0.0, 0.0, 0.5);
+    scfg.assembly.k_inner = 1.0;
+    scfg.assembly.k_outer = 10.0;
+    scfg.assembly.interface_model = InterfaceModel::SharpGaussPoint;
+    scfg.exact_solution = makeCircularInclusionExactSolution(0.0, 0.0, 0.5, 1.0, 10.0);
+    scfg.bcs.setAllDirichlet(scfg.exact_solution);
+    auto res = ThermalPoissonSolver::solve(scfg);
+    const int nnx = res.mesh.polynomialOrder() * res.mesh.nx() + 1;
+    const int nny = res.mesh.polynomialOrder() * res.mesh.ny() + 1;
+    double max_antisym = 0.0, max_ysym = 0.0;
+    for (int j = 0; j < nny; ++j) {
+      for (int i = 0; i < nnx; ++i) {
+        double t_ij = res.temperature[static_cast<std::size_t>(j * nnx + i)];
+        double t_mx = res.temperature[static_cast<std::size_t>(j * nnx + (nnx - 1 - i))];
+        double t_my = res.temperature[static_cast<std::size_t>((nny - 1 - j) * nnx + i)];
+        max_antisym = std::max(max_antisym, std::abs(t_ij + t_mx));
+        max_ysym = std::max(max_ysym, std::abs(t_ij - t_my));
+      }
+    }
+    checkLess(max_antisym, 1e-10, "2D centered circle preserves exact odd x-antisymmetry");
+    checkLess(max_ysym, 1e-10, "2D centered circle preserves exact even y-symmetry");
+  }
+
+  {
+    SimulationConfig3D scfg3;
+    scfg3.nx = scfg3.ny = scfg3.nz = 8;
+    scfg3.element_type = ElementType3D::H1;
+    scfg3.geometry = std::make_shared<SphereGeometry3D>(0.0, 0.0, 0.0, 0.5);
+    scfg3.assembly.k_inner = 1.0;
+    scfg3.assembly.k_outer = 10.0;
+    scfg3.assembly.interface_model = InterfaceModel::SharpGaussPoint;
+    scfg3.exact_solution =
+        makeSphericalInclusionExactSolution(0.0, 0.0, 0.0, 0.5, 1.0, 10.0);
+    scfg3.bcs.setAllDirichlet(scfg3.exact_solution);
+    auto res = ThermalPoissonSolver3D::solve(scfg3);
+    const int nnx = res.mesh.polynomialOrder() * res.mesh.nx() + 1;
+    const int nny = res.mesh.polynomialOrder() * res.mesh.ny() + 1;
+    const int nnz = res.mesh.nodesZ();
+    auto nid = [nnx, nny](int i, int j, int k) {
+      return static_cast<std::size_t>((k * nny + j) * nnx + i);
+    };
+    double max_antisym = 0.0, max_ysym = 0.0, max_zsym = 0.0;
+    for (int k = 0; k < nnz; ++k) {
+      for (int j = 0; j < nny; ++j) {
+        for (int i = 0; i < nnx; ++i) {
+          double t_ijk = res.temperature[nid(i, j, k)];
+          max_antisym = std::max(max_antisym, std::abs(t_ijk + res.temperature[nid(nnx - 1 - i, j, k)]));
+          max_ysym = std::max(max_ysym, std::abs(t_ijk - res.temperature[nid(i, nny - 1 - j, k)]));
+          max_zsym = std::max(max_zsym, std::abs(t_ijk - res.temperature[nid(i, j, nnz - 1 - k)]));
+        }
+      }
+    }
+    checkLess(max_antisym, 1e-10, "3D centered sphere preserves exact odd x-antisymmetry");
+    checkLess(max_ysym, 1e-10, "3D centered sphere preserves exact even y-symmetry");
+    checkLess(max_zsym, 1e-10, "3D centered sphere preserves exact even z-symmetry");
+  }
+
+  // 6. Regression test: SharpElementWise heated_body with k_inner == k_outer
+  //    must only apply the body penalty inside the geometry (not everywhere).
+  {
+    SimulationConfig rcfg;
+    rcfg.nx = 20; rcfg.ny = 20;
+    rcfg.element_type = ElementType::Q1;
+    rcfg.geometry = std::make_shared<CircleGeometry>(0.0, 0.0, 0.4);
+    rcfg.assembly.k_inner = 5.0;
+    rcfg.assembly.k_outer = 5.0;
+    rcfg.assembly.interface_model = InterfaceModel::SharpElementWise;
+    rcfg.assembly.enforce_body_temperature = true;
+    rcfg.assembly.body_temperature = 100.0;
+    rcfg.bcs.setAllDirichlet([](double, double) { return 20.0; });
+    auto res = ThermalPoissonSolver::solve(rcfg);
+    check(res.solver_stats.converged, "2D SharpElementWise k1==k2 heated_body converges");
+    const int nnx = res.mesh.polynomialOrder() * res.mesh.nx() + 1;
+    const int nny = res.mesh.polynomialOrder() * res.mesh.ny() + 1;
+    int center_id = (nny / 2) * nnx + (nnx / 2);
+    int corner_adj_id = 1 * nnx + 1;  // (-0.9, -0.9), far outside R=0.4
+    checkGreater(res.temperature[static_cast<std::size_t>(center_id)], 99.0,
+                 "2D SharpElementWise k1==k2 pins interior to T_body");
+    checkLess(res.temperature[static_cast<std::size_t>(corner_adj_id)], 35.0,
+              "2D SharpElementWise k1==k2 keeps exterior fluid cool");
+  }
+  {
+    SimulationConfig3D rcfg3;
+    rcfg3.nx = rcfg3.ny = rcfg3.nz = 8;
+    rcfg3.element_type = ElementType3D::H1;
+    rcfg3.geometry = std::make_shared<SphereGeometry3D>(0.0, 0.0, 0.0, 0.45);
+    rcfg3.assembly.k_inner = 5.0;
+    rcfg3.assembly.k_outer = 5.0;
+    rcfg3.assembly.interface_model = InterfaceModel::SharpElementWise;
+    rcfg3.assembly.enforce_body_temperature = true;
+    rcfg3.assembly.body_temperature = 100.0;
+    rcfg3.bcs.setAllDirichlet([](double, double, double) { return 20.0; });
+    auto res = ThermalPoissonSolver3D::solve(rcfg3);
+    check(res.solver_stats.converged, "3D SharpElementWise k1==k2 heated_body converges");
+    int nnx = res.mesh.nodesX(), nny = res.mesh.nodesY(), nnz = res.mesh.nodesZ();
+    int center_id = ((nnz / 2) * nny + (nny / 2)) * nnx + (nnx / 2);
+    int corner_adj_id = (1 * nny + 1) * nnx + 1;  // (-0.75, -0.75, -0.75), outside R=0.45
+    checkGreater(res.temperature[static_cast<std::size_t>(center_id)], 99.0,
+                 "3D SharpElementWise k1==k2 pins interior to T_body");
+    checkLess(res.temperature[static_cast<std::size_t>(corner_adj_id)], 45.0,
+              "3D SharpElementWise k1==k2 keeps exterior fluid cool");
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -600,6 +901,7 @@ int main() {
   testHeatedBodyBounds();
   test3DGeometriesAndElements();
   test3DManufacturedAndSphereIBM();
+  testMathematicalInvariantsAndExactPhysics();
 
   std::cout << "Tests completed: " << g_passed << " passed, " << g_failed
             << " failed.\n";

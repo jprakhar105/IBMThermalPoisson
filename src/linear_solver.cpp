@@ -307,12 +307,18 @@ LinearSolverStats solveBiCGSTAB(const CSRMatrix& A,
       break;
     }
 
-    double beta = (rho / rho_old) * (alpha / omega);
-    for (int i = 0; i < n; ++i) {
-      p[static_cast<std::size_t>(i)] =
-          r[static_cast<std::size_t>(i)] +
-          beta * (p[static_cast<std::size_t>(i)] -
-                  omega * v[static_cast<std::size_t>(i)]);
+    if (restarts > 0) {
+      // Fresh Krylov restart with the perturbed shadow vector r0.
+      p = r;
+      v.assign(static_cast<std::size_t>(n), 0.0);
+    } else {
+      double beta = (rho / rho_old) * (alpha / omega);
+      for (int i = 0; i < n; ++i) {
+        p[static_cast<std::size_t>(i)] =
+            r[static_cast<std::size_t>(i)] +
+            beta * (p[static_cast<std::size_t>(i)] -
+                    omega * v[static_cast<std::size_t>(i)]);
+      }
     }
 
     // Jacobi preconditioning: y = M^{-1} p.

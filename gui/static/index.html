@@ -1902,7 +1902,7 @@
       document.getElementById("row-angle").style.display = dim === 2 ? "flex" : "none";
       const nxInput = document.getElementById("nx");
       nxInput.value = dim === 2 ? 40 : 16;
-      nxInput.max = dim === 2 ? 160 : 32;
+      nxInput.max = dim === 2 ? 160 : 36;
       onGeometryChange();
       resetPlacement();
       if (autoRun) runSolve();

@@ -27,7 +27,7 @@ $$a(v, T) = \int_\Omega k(\mathbf{x})\,\nabla v \cdot \nabla T \, d\Omega + \int
 
 $$\ell(v) = \int_\Omega v\bigl(f + \gamma\phi\,T_{\text{body}}\bigr) \, d\Omega - \int_{\Gamma_N} v\,q_n \, d\Gamma + \int_{\Gamma_R} h\,v T_\infty \, d\Gamma.$$
 
-Because $k > 0$, $\gamma \ge 0$, and $h > 0$, the assembled stiffness matrix $\mathbf{K}$ is Symmetric Positive Definite (SPD).
+Because $k > 0$, $\gamma \ge 0$, and $h > 0$, the assembled stiffness matrix $\mathbf{K}$ is Symmetric Positive Definite (SPD). For linear elements (`Q1`, `P1`, `H1`, `T1`), the penalty mass integral is row-sum lumped onto the matrix diagonal to preserve the discrete maximum principle and eliminate temperature overshoot above $T_{\text{body}}$; quadratic elements (`Q2`, `P2`, `H2`) retain the consistent mass form.
 
 ---
 

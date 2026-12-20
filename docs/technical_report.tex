@@ -124,7 +124,7 @@
 
 \begin{abstract}
 \noindent
-This document explains the physics, numerical methods, verification benchmarks, and software structure behind \textbf{Poisson Solver} (\texttt{IBMThermalPoisson}). The project computes steady-state temperature fields in two and three dimensions across regions made of different materials, such as a solid body resting inside a surrounding fluid. Instead of building a custom mesh around every curve of an object, the solver keeps a simple regular grid and represents each shape implicitly with a Signed Distance Field. The core library is written in modern C++17 and ships alongside an interactive web workbench. It supports seven Lagrange finite element types (\texttt{Q1}, \texttt{Q2}, \texttt{P1}, \texttt{P2} in 2D; \texttt{H1}, \texttt{H2}, \texttt{T1} in 3D), smooth and sharp interface treatments, arithmetic and harmonic conductivity mixing, flexible boundary and fixed-body temperature controls, and sparse linear solvers accelerated with matrix-free SSOR preconditioning. An automated suite of 549 C++ checks, end-to-end CLI and server tests, and a C++/JavaScript parity check verifies the code against exact analytical solutions in both 2D and 3D.
+This document explains the physics, numerical methods, verification benchmarks, and software structure behind \textbf{Poisson Solver} (\texttt{IBMThermalPoisson}). The project computes steady-state temperature fields in two and three dimensions across regions made of different materials, such as a solid body resting inside a surrounding fluid. Instead of building a custom mesh around every curve of an object, the solver keeps a simple regular grid and represents each shape implicitly with a Signed Distance Field. The core library is written in modern C++17 and ships alongside an interactive web workbench. It supports seven Lagrange finite element types (\texttt{Q1}, \texttt{Q2}, \texttt{P1}, \texttt{P2} in 2D; \texttt{H1}, \texttt{H2}, \texttt{T1} in 3D), smooth and sharp interface treatments, arithmetic and harmonic conductivity mixing, flexible boundary and fixed-body temperature controls, and sparse linear solvers accelerated with matrix-free SSOR preconditioning. An automated suite of 820 C++ checks, end-to-end CLI and server tests, and a C++/JavaScript parity check verifies the code against exact analytical solutions in both 2D and 3D.
 \end{abstract}
 
 \tableofcontents
@@ -320,10 +320,10 @@ Each mesh cell $K_e$ maps from a standard reference element $\hat{K}$ using the 
 \end{equation}
 From the Jacobian $J_{ij} = \partial x_j / \partial \xi_i$, physical gradients follow as $\grad_{\mathbf{x}} N_a = \mathbf{J}^{-1}\grad_{\boldsymbol{\xi}} N_a$. Integrating over each element with quadrature points $(\mathbf{x}_q, w_q)$ produces the local stiffness matrix and load vector:
 \begin{align}
-  K^e_{ij} &= \sum_{q=1}^{n_q} \Bigl(k_{\text{eff}}(\mathbf{x}_q)\,\grad_{\mathbf{x}} N_i \cdot \grad_{\mathbf{x}} N_j + \gamma\phi(\mathbf{x}_q)\,N_i N_j\Bigr) |\det \mathbf{J}_q|\, w_q, \\
-  F^e_i &= \sum_{q=1}^{n_q} N_i(\mathbf{x}_q)\,\bigl(f(\mathbf{x}_q) + \gamma\phi(\mathbf{x}_q)\,T_{\text{body}}\bigr)\,|\det \mathbf{J}_q|\, w_q.
+  K^e_{ij} &= \sum_{q=1}^{n_q} \Bigl(k_{\text{eff}}(\mathbf{x}_q)\,\grad_{\mathbf{x}} N_i \cdot \grad_{\mathbf{x}} N_j + \gamma\phi(\mathbf{x}_q)\,M^{\text{pen}}_{ij}(\mathbf{x}_q)\Bigr) |\det \mathbf{J}_q|\, w_q, \\
+  F^e_i &= \sum_{q=1}^{n_q} N_i(\mathbf{x}_q)\,\bigl(f(\mathbf{x}_q) + \gamma\phi(\mathbf{x}_q)\,T_{\text{body}}\bigr)\,|\det \mathbf{J}_q|\, w_q,
 \end{align}
-Table~\ref{tab:elements} lists all seven element families supported across 2D and 3D.
+where $M^{\text{pen}}_{ij} = \delta_{ij} N_i$ (row-sum lumped) for linear elements and $M^{\text{pen}}_{ij} = N_i N_j$ (consistent) for quadratic elements. Table~\ref{tab:elements} lists all seven element families supported across 2D and 3D.
 
 \begin{table}[htbp]
   \centering
@@ -450,7 +450,7 @@ To verify optimal $O(h^{p+1})$ element accuracy on smooth single-material fields
   T_{\text{man}}(\mathbf{x}) = \prod_{m=1}^{d} \sin(\pi x_m), \qquad
   f_{\text{man}}(\mathbf{x}) = d\,k\,\pi^2 \prod_{m=1}^{d} \sin(\pi x_m).
 \end{equation}
-The verification suite runs \textbf{549 C++ assertions} together with end-to-end CLI tests, local server security tests, and a Node parity script verifying numerical agreement between the compiled C++ binary and the browser JavaScript engine. It checks input validation, 2D and 3D SDFs and CSG operations, shape functions and quadrature rules across all seven straight-sided elements, CSR symmetry, SSOR speedups, exact 2D and 3D Neumann and Robin boundaries, heated-body temperature bounds without overshoot, manufactured convergence rates ($O(h^2)$ for linear and $O(h^3)$ for quadratic elements), and immersed-boundary convergence rates on both the 2D circle and 3D sphere benchmarks.
+The verification suite runs \textbf{820 C++ assertions} together with end-to-end CLI tests, local server security tests, and a Node parity script verifying numerical agreement between the compiled C++ binary and the browser JavaScript engine. It checks input validation, 2D and 3D SDFs and CSG operations, shape function gradients and exact polynomial quadrature rules across all seven straight-sided elements, CSR symmetry, SSOR speedups, exact 2D and 3D Neumann and Robin boundaries, planar two-material flux continuity, global energy conservation, geometric symmetry invariance, heated-body temperature bounds without overshoot, manufactured convergence rates ($O(h^2)$ for linear and $O(h^3)$ for quadratic elements), and immersed-boundary convergence rates on both the 2D circle and 3D sphere benchmarks.
 
 % =============================================================================
 \section{Software Structure, CLI, and Web Workbench}

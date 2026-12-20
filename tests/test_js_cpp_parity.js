@@ -77,6 +77,13 @@ const cases = [
     element: "T1", nx: 5, k1: 1.0, k2: 10.0, interface: "diffuse_cosine",
     eps_factor: 1.5, blending: "arithmetic", bc: "heated_body",
     t_body: 100.0, t_fluid: 20.0, source: 0.0, solver: "cg", precond: "ssor"
+  },
+  {
+    name: "3D T1 sharp_gauss convective (P1 face Robin patches)",
+    dim: 3, geometry: "sphere", cx: 0.0, cy: 0.0, cz: 0.0, radius: 0.45, angle: 0.0,
+    element: "T1", nx: 5, k1: 2.0, k2: 8.0, interface: "sharp_gauss",
+    eps_factor: 1.5, blending: "arithmetic", bc: "convective",
+    t_body: 100.0, t_fluid: 20.0, source: 0.0, solver: "cg", precond: "ssor"
   }
 ];
 

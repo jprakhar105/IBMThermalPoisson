@@ -255,6 +255,7 @@ SimulationResult3D ThermalPoissonSolver3D::solve(const SimulationConfig3D& confi
     std::fill(fe.begin(), fe.end(), 0.0);
 
     double k_elem_const = config.assembly.k_outer;
+    double phi_elem_const = 0.0;
     if (config.geometry &&
         config.assembly.interface_model == InterfaceModel::SharpElementWise) {
       double cx = 0.0, cy = 0.0, cz = 0.0;
@@ -264,8 +265,8 @@ SimulationResult3D ThermalPoissonSolver3D::solve(const SimulationConfig3D& confi
       }
       double inv_n = 1.0 / static_cast<double>(n_en);
       double d_c = config.geometry->signedDistance(cx * inv_n, cy * inv_n, cz * inv_n);
-      double phi_c = (d_c < 0.0) ? 1.0 : 0.0;
-      k_elem_const = evaluateConductivity(phi_c, config.assembly.k_inner,
+      phi_elem_const = (d_c < 0.0) ? 1.0 : 0.0;
+      k_elem_const = evaluateConductivity(phi_elem_const, config.assembly.k_inner,
                                           config.assembly.k_outer,
                                           config.assembly.blending);
     }
@@ -311,7 +312,7 @@ SimulationResult3D ThermalPoissonSolver3D::solve(const SimulationConfig3D& confi
       if (config.geometry) {
         if (config.assembly.interface_model == InterfaceModel::SharpElementWise) {
           k_gp = k_elem_const;
-          phi_gp = (k_elem_const == config.assembly.k_inner) ? 1.0 : 0.0;
+          phi_gp = phi_elem_const;
         } else if (config.assembly.interface_model == InterfaceModel::SharpGaussPoint) {
           double d_gp = config.geometry->signedDistance(x_gp, y_gp, z_gp);
           phi_gp = (d_gp < 0.0) ? 1.0 : 0.0;
