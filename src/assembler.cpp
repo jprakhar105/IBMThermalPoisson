@@ -19,7 +19,23 @@ namespace ibm_thermal {
 
 namespace {
 
-// Applies Neumann and Robin boundary integrals along the 4 domain edges.
+/**
+ * @brief Integrates natural (Neumann and Robin) boundary conditions on 2D edges.
+ *
+ * Mathematical Background:
+ *   Integrating the diffusion term -div(k grad T) by parts yields the boundary
+ *   integral -int_{partial Omega} v * (k dT/dn) dGamma. Substituting
+ *   -k dT/dn = q_n on Gamma_N subtracts int_{Gamma_N} N_i q_n dGamma from F,
+ *   while substituting -k dT/dn = h(T - T_inf) on Gamma_R adds
+ *   int_{Gamma_R} h N_i N_j dGamma to K and int_{Gamma_R} h N_i T_inf dGamma
+ *   to F, keeping K symmetric positive definite for h > 0.
+ *
+ * Args:
+ *   mesh: Structured 2D finite element mesh supplying CCW boundary segments.
+ *   bcs: Per-edge boundary condition specifications.
+ *   K_map: Global sparse stiffness map accumulated in place.
+ *   F: Global right-hand-side load vector accumulated in place.
+ */
 void assembleNaturalBoundaryConditions(const Mesh2D& mesh,
                                        const BoundaryConditionSet& bcs,
                                        SparseRowMap& K_map,
@@ -82,7 +98,21 @@ void assembleNaturalBoundaryConditions(const Mesh2D& mesh,
   }
 }
 
-// Enforces Dirichlet BCs in O(nnz) time while preserving exact matrix symmetry.
+/**
+ * @brief Enforces essential Dirichlet conditions while preserving matrix symmetry.
+ *
+ * Mathematical Background:
+ *   Eliminates known boundary temperatures T_j = g_j from every free row i
+ *   by shifting K_ij * g_j to F_i and removing column j, then replaces each
+ *   Dirichlet row j with 1.0 * T_j = g_j. This preserves exact symmetry and
+ *   positive definiteness of K in O(nnz) time so PCG remains directly valid.
+ *
+ * Args:
+ *   mesh: Structured 2D mesh supplying boundary node indices and coordinates.
+ *   bcs: Per-edge boundary condition specifications.
+ *   K_map: Global sparse stiffness map modified in place.
+ *   F: Global load vector modified in place.
+ */
 void applyDirichletSymmetric(const Mesh2D& mesh,
                              const BoundaryConditionSet& bcs,
                              SparseRowMap& K_map,

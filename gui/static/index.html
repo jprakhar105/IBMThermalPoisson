@@ -412,6 +412,63 @@
     }
     .csg-add-btn:hover { background: var(--accent-tint); border-color: var(--accent); }
 
+    /* Custom Per-Wall Boundary Condition Editor */
+    .custom-bc-box {
+      display: none;
+      flex-direction: column;
+      gap: 9px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px;
+    }
+    .custom-bc-row {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .custom-bc-top {
+      display: grid;
+      grid-template-columns: 78px 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+    .custom-bc-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .custom-bc-top select {
+      padding: 5px 7px;
+      font-size: 11.5px;
+    }
+    .custom-bc-vals {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .custom-bc-vals.single {
+      grid-template-columns: 1fr;
+    }
+    .custom-bc-pin {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      cursor: pointer;
+    }
+    .custom-bc-pin input {
+      width: auto;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
     /* Info Icon */
     .info-btn {
       width: 18px;
@@ -1115,7 +1172,27 @@
             <option value="heated_body">Heated Object in Fluid (Set Object &amp; Fluid Temps)</option>
             <option value="heated_plate">Hot Left Wall to Cold Right Wall</option>
             <option value="convective">Hot Left Wall with Convective Cooling</option>
+            <option value="custom">Custom Wall Conditions (Dirichlet / Neumann / Robin)</option>
           </select>
+        </div>
+
+        <div id="custom-bc-box" class="custom-bc-box">
+          <div class="csg-head">
+            <span>Per-Wall Boundary Conditions</span>
+            <button class="info-btn" type="button" data-info="custom_bc">i</button>
+          </div>
+          <label class="custom-bc-pin">
+            <input id="pin-body" type="checkbox" onchange="syncCustomPin()" />
+            <span>Pin solid object to fixed temperature</span>
+          </label>
+          <div id="custom-pin-temp" class="csg-mini-field" style="display:none">
+            <span>Solid Object Temp (&deg;C)</span>
+            <input id="custom-t-body" type="number" value="100.0" step="5.0" />
+          </div>
+          <div id="custom-bc-list" style="display:flex; flex-direction:column; gap:7px;"></div>
+          <div class="temp-note">
+            Assign fixed temperature (Dirichlet), outward heat flux q<sub>n</sub> (Neumann), insulated (q<sub>n</sub> = 0), or convective cooling (Robin) per wall. At least one Dirichlet/Robin wall or a pinned object is required.
+          </div>
         </div>
 
         <div id="temp-box" class="temp-box dimmed">
@@ -1430,7 +1507,11 @@
       ],
       bc: [
         "Thermal Scenario",
-        "Analytical Comparison enforces the exact circular (2D) or spherical (3D) textbook field for side-by-side verification. Heated Object in Fluid pins the solid to Object Temp while holding outer walls at Fluid Temp. Hot-to-Cold Wall drives heat from left to right. Convective Cooling models fluid cooling on the right wall."
+        "Analytical Comparison enforces the exact circular (2D) or spherical (3D) textbook field for side-by-side verification. Heated Object in Fluid pins the solid to Object Temp while holding outer walls at Fluid Temp. Hot-to-Cold Wall drives heat from left to right. Convective Cooling models fluid cooling on the right wall. Custom Wall Conditions lets you assign Dirichlet, Neumann (flux), Insulated, or Robin (convective) conditions independently on each wall."
+      ],
+      custom_bc: [
+        "Custom Per-Wall Boundary Conditions",
+        "Configure each outer face independently: Dirichlet fixes wall temperature T, Neumann fixes outward heat flux q_n = -k dT/dn (positive leaves the box, negative heats it), Insulated sets q_n = 0, and Robin models convective cooling -k dT/dn = h(T - T_inf) with h > 0."
       ],
       t_body: [
         "Object / Hot Wall Temperature",
@@ -1536,6 +1617,20 @@
         { op: "base", shape: "box", cx: 0.0, cy: 0.0, cz: 0.0, radius: 0.52, angle: 0 },
         { op: "diff", shape: "cylinder", cx: 0.0, cy: 0.0, cz: 0.0, radius: 0.24, angle: 0 }
       ],
+      wallBCs2D: {
+        west:  { type: "dirichlet", value: 100.0, h: 5.0 },
+        east:  { type: "robin",     value: 20.0,  h: 5.0 },
+        south: { type: "insulated", value: 0.0,   h: 5.0 },
+        north: { type: "insulated", value: 0.0,   h: 5.0 }
+      },
+      wallBCs3D: {
+        xmin: { type: "dirichlet", value: 100.0, h: 5.0 },
+        xmax: { type: "robin",     value: 20.0,  h: 5.0 },
+        ymin: { type: "insulated", value: 0.0,   h: 5.0 },
+        ymax: { type: "insulated", value: 0.0,   h: 5.0 },
+        zmin: { type: "insulated", value: 0.0,   h: 5.0 },
+        zmax: { type: "insulated", value: 0.0,   h: 5.0 }
+      },
       lastResult: null,
       derived: null
     };
@@ -1581,12 +1676,110 @@
       btn.textContent = collapsed ? "Show overview" : "Hide overview";
     }
 
+    function activeWallBCs() {
+      return state.dim === 2 ? state.wallBCs2D : state.wallBCs3D;
+    }
+
+    function syncCustomPin() {
+      const pinned = document.getElementById("pin-body").checked;
+      document.getElementById("custom-pin-temp").style.display = pinned ? "flex" : "none";
+    }
+
+    function updateWallBC(wallKey, field, rawVal) {
+      const map = activeWallBCs();
+      if (!map[wallKey]) return;
+      if (field === "type") {
+        map[wallKey].type = rawVal;
+        renderCustomWallBCs();
+      } else {
+        map[wallKey][field] = parseFloat(rawVal);
+      }
+    }
+
+    function renderCustomWallBCs() {
+      const listEl = document.getElementById("custom-bc-list");
+      if (!listEl) return;
+      const defs = state.dim === 2
+        ? [
+            ["west", "Left (x=-1)"],
+            ["east", "Right (x=+1)"],
+            ["south", "Bottom (y=-1)"],
+            ["north", "Top (y=+1)"]
+          ]
+        : [
+            ["xmin", "Left (x=-1)"],
+            ["xmax", "Right (x=+1)"],
+            ["ymin", "Bottom (y=-1)"],
+            ["ymax", "Top (y=+1)"],
+            ["zmin", "Back (z=-1)"],
+            ["zmax", "Front (z=+1)"]
+          ];
+      const map = activeWallBCs();
+      listEl.innerHTML = defs.map(([key, label]) => {
+        const cfg = map[key];
+        let inputsHtml = "";
+        if (cfg.type === "dirichlet") {
+          inputsHtml = `
+            <div class="custom-bc-vals single">
+              <div class="csg-mini-field">
+                <span>Fixed Temp T (&deg;C)</span>
+                <input type="number" step="5" value="${cfg.value}" oninput="updateWallBC('${key}', 'value', this.value)" />
+              </div>
+            </div>`;
+        } else if (cfg.type === "neumann") {
+          inputsHtml = `
+            <div class="custom-bc-vals single">
+              <div class="csg-mini-field">
+                <span>Outward Flux q<sub>n</sub> (W/m<sup>2</sup>)</span>
+                <input type="number" step="5" value="${cfg.value}" oninput="updateWallBC('${key}', 'value', this.value)" />
+              </div>
+            </div>`;
+        } else if (cfg.type === "robin") {
+          inputsHtml = `
+            <div class="custom-bc-vals">
+              <div class="csg-mini-field">
+                <span>Ambient T<sub>&infin;</sub> (&deg;C)</span>
+                <input type="number" step="5" value="${cfg.value}" oninput="updateWallBC('${key}', 'value', this.value)" />
+              </div>
+              <div class="csg-mini-field">
+                <span>Coeff h (W/m<sup>2</sup>&middot;K)</span>
+                <input type="number" step="1" min="0.01" value="${cfg.h}" oninput="updateWallBC('${key}', 'h', this.value)" />
+              </div>
+            </div>`;
+        }
+        return `
+          <div class="custom-bc-row">
+            <div class="custom-bc-top">
+              <span class="custom-bc-name">${label}</span>
+              <select onchange="updateWallBC('${key}', 'type', this.value)">
+                <option value="dirichlet" ${cfg.type === "dirichlet" ? "selected" : ""}>Dirichlet (Fixed T)</option>
+                <option value="neumann" ${cfg.type === "neumann" ? "selected" : ""}>Neumann (Flux q_n)</option>
+                <option value="insulated" ${cfg.type === "insulated" ? "selected" : ""}>Insulated (q_n = 0)</option>
+                <option value="robin" ${cfg.type === "robin" ? "selected" : ""}>Robin (Convective)</option>
+              </select>
+            </div>
+            ${inputsHtml}
+          </div>`;
+      }).join("");
+    }
+
     function syncTempControls() {
       const bc = document.getElementById("bc").value;
       const box = document.getElementById("temp-box");
+      const customBox = document.getElementById("custom-bc-box");
       const lblBody = document.getElementById("lbl-tbody");
       const lblFluid = document.getElementById("lbl-tfluid");
       const note = document.getElementById("temp-note");
+
+      if (bc === "custom") {
+        box.style.display = "none";
+        customBox.style.display = "flex";
+        syncCustomPin();
+        renderCustomWallBCs();
+        return;
+      }
+      box.style.display = "flex";
+      customBox.style.display = "none";
 
       if (bc === "benchmark") {
         box.classList.add("dimmed");
@@ -1904,6 +2097,7 @@
       nxInput.value = dim === 2 ? 40 : 16;
       nxInput.max = dim === 2 ? 160 : 36;
       onGeometryChange();
+      renderCustomWallBCs();
       resetPlacement();
       if (autoRun) runSolve();
     }
@@ -2899,6 +3093,11 @@
       showWarning([]);
 
       const geomVal = document.getElementById("geometry").value;
+      const bcVal = document.getElementById("bc").value;
+      const pinBody = (bcVal === "custom") && document.getElementById("pin-body").checked;
+      const tBodyVal = bcVal === "custom"
+        ? parseFloat(document.getElementById("custom-t-body").value)
+        : parseFloat(document.getElementById("t-body").value);
       const payload = {
         dim: state.dim,
         geometry: geomVal,
@@ -2912,8 +3111,10 @@
         nx: parseInt(document.getElementById("nx").value, 10),
         k1: parseFloat(document.getElementById("k1").value),
         k2: parseFloat(document.getElementById("k2").value),
-        bc: document.getElementById("bc").value,
-        t_body: parseFloat(document.getElementById("t-body").value),
+        bc: bcVal,
+        pin_body: pinBody,
+        wall_bcs: bcVal === "custom" ? activeWallBCs() : undefined,
+        t_body: tBodyVal,
         t_fluid: parseFloat(document.getElementById("t-fluid").value),
         source: parseFloat(document.getElementById("source").value),
         interface: document.getElementById("interface").value,
@@ -2934,6 +3135,24 @@
         }
         if (!Number.isFinite(payload.t_body) || !Number.isFinite(payload.t_fluid) || !Number.isFinite(payload.source)) {
           throw new Error("Temperatures and heat source must be finite numbers.");
+        }
+        if (bcVal === "custom") {
+          const walls = Object.entries(activeWallBCs());
+          let hasAnchor = pinBody;
+          for (const [wName, cfg] of walls) {
+            if (cfg.type === "dirichlet" || cfg.type === "robin") hasAnchor = true;
+            if (cfg.type !== "insulated" && !Number.isFinite(cfg.value)) {
+              throw new Error(`Wall '${wName}' requires a finite boundary value.`);
+            }
+            if (cfg.type === "robin" && (!Number.isFinite(cfg.h) || cfg.h <= 0)) {
+              throw new Error(`Wall '${wName}' convective coefficient h must be finite and > 0.`);
+            }
+          }
+          if (!hasAnchor) {
+            throw new Error(
+              "Custom wall conditions need at least one Dirichlet or Robin wall (or a pinned solid object) so temperature has a unique reference."
+            );
+          }
         }
 
         let data = null;

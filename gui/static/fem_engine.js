@@ -21,12 +21,45 @@
      1. Exact 2D & 3D Signed Distance Fields (SDF) and CSG Combinators
      ========================================================================== */
 
+  /**
+   * Computes a C^1-smooth polynomial minimum for blended CSG unions.
+   *
+   * Scientific Role:
+   *   Replaces the sharp crease of min(a, b) with a quadratic fillet of width k
+   *   so smooth-union immersed geometries preserve well-behaved SDF gradients.
+   *
+   * Args:
+   *   a: First signed distance value.
+   *   b: Second signed distance value.
+   *   k: Smoothing bandwidth (k <= 0 falls back to exact min(a, b)).
+   *
+   * Returns:
+   *   Blended signed distance value.
+   */
   function smoothMin(a, b, k) {
     if (k <= 0) return Math.min(a, b);
     const h = Math.max(k - Math.abs(a - b), 0) / k;
     return Math.min(a, b) - 0.25 * h * h * k;
   }
 
+  /**
+   * Evaluates the exact Euclidean signed distance to a 2D axis-aligned ellipse.
+   *
+   * Mathematical Background:
+   *   Folds (px, py) into the first quadrant and solves the closest-point
+   *   orthogonality condition (a^2 - b^2) cos(t) sin(t) - a*px*sin(t) + b*py*cos(t) = 0
+   *   by Newton-Raphson iteration, with a closed-form branch along the major axis
+   *   inside the evolute so the distance remains exact down to the origin.
+   *
+   * Args:
+   *   px: Local x-coordinate in the ellipse frame.
+   *   py: Local y-coordinate in the ellipse frame.
+   *   a: Semi-axis length along local x (> 0).
+   *   b: Semi-axis length along local y (> 0).
+   *
+   * Returns:
+   *   Signed Euclidean distance (negative inside, positive outside).
+   */
   function exactEllipseSDF(px, py, a, b) {
     px = Math.abs(px);
     py = Math.abs(py);
@@ -255,6 +288,22 @@
     return { sdf: fn, label: `${params.geometry} (R=${params.radius.toFixed(2)})` };
   }
 
+  /**
+   * Maps signed distance d(x) to an Immersed Boundary phase indicator phi in [0, 1].
+   *
+   * Mathematical Background:
+   *   phi = 1 inside the solid (d < 0) and phi = 0 in the surrounding medium (d > 0).
+   *   Supports C^1-smooth Peskin cosine regularization over [-eps, +eps],
+   *   C^inf hyperbolic tangent regularization, and sharp Heaviside sampling.
+   *
+   * Args:
+   *   d: Signed distance to the immersed boundary.
+   *   model: Interface model ("sharp_gauss", "sharp_element", "diffuse_cosine", "diffuse_tanh").
+   *   eps: Diffuse transition half-width (alpha * h).
+   *
+   * Returns:
+   *   Phase fraction phi in [0, 1].
+   */
   function evalPhase(d, model, eps) {
     if (model === "diffuse_cosine") {
       if (eps <= 0) return d < 0 ? 1 : 0;
@@ -270,6 +319,23 @@
     return d < 0 ? 1 : 0;
   }
 
+  /**
+   * Evaluates effective thermal conductivity k(phi) from phase fraction phi.
+   *
+   * Mathematical Background:
+   *   Arithmetic blending (Voigt bound: phi*k1 + (1-phi)*k2) models parallel heat
+   *   paths, whereas harmonic blending (Reuss bound: (phi/k1 + (1-phi)/k2)^(-1))
+   *   models series thermal resistance normal to a high-contrast interface.
+   *
+   * Args:
+   *   phi: Phase indicator in [0, 1].
+   *   k1: Solid interior thermal conductivity (> 0).
+   *   k2: Surrounding medium thermal conductivity (> 0).
+   *   blending: Blending rule ("arithmetic" or "harmonic").
+   *
+   * Returns:
+   *   Effective thermal conductivity k_eff > 0.
+   */
   function evalConductivity(phi, k1, k2, blending) {
     const p = Math.max(0, Math.min(1, phi));
     if (blending === "harmonic") return 1.0 / (p / k1 + (1 - p) / k2);
@@ -468,6 +534,23 @@
     return s;
   }
 
+  /**
+   * Applies z = M^(-1) r using None, Jacobi diagonal scaling, or matrix-free SSOR.
+   *
+   * Mathematical Background:
+   *   For an SPD matrix A = D + L + U (U = L^T), the SSOR preconditioner
+   *   M^(-1) = (D + omega*U)^(-1) D (D + omega*L)^(-1) is SPD for 0 < omega < 2
+   *   and runs in one forward lower sweep followed by one backward upper sweep
+   *   directly over sorted CSR rows with zero extra matrix storage.
+   *
+   * Args:
+   *   A: Sorted CSR sparse matrix object.
+   *   type: Preconditioner type ("none", "jacobi", or "ssor").
+   *   omega: SSOR relaxation parameter in (0, 2).
+   *   r: Residual vector Float64Array.
+   *   z: Output preconditioned vector Float64Array.
+   *   work: Scratch Float64Array for the SSOR forward sweep.
+   */
   function applyPrecond(A, type, omega, r, z, work) {
     const { n, rowPtr, colIdx, values, invDiag } = A;
     if (type === "none") { z.set(r); return; }
@@ -498,6 +581,21 @@
     }
   }
 
+  /**
+   * Solves the sparse linear system A * x = b via PCG or Jacobi-BiCGSTAB.
+   *
+   * Args:
+   *   A: Sorted CSR sparse stiffness matrix.
+   *   b: Right-hand-side load vector Float64Array.
+   *   x: Initial guess (in) and converged temperature vector (out).
+   *   solverType: Krylov method ("cg" or "bicgstab").
+   *   precondType: Preconditioner for PCG ("none", "jacobi", or "ssor").
+   *   tol: Relative L2 residual stopping tolerance ||b - A x|| / ||b||.
+   *   maxIter: Maximum number of Krylov iterations.
+   *
+   * Returns:
+   *   Convergence statistics object {converged, iterations, relative_residual, solve_time_ms}.
+   */
   function solveLinear(A, b, x, solverType, precondType, tol, maxIter) {
     const t0 = performance.now();
     const n = A.n;
@@ -582,6 +680,21 @@
      4. Complete 2D & 3D IBM-FEM Solvers + VTK/CSV Exporters
      ========================================================================== */
 
+  /**
+   * Assembles and solves a 2D Immersed Boundary Thermal Poisson problem.
+   *
+   * Mathematical Background:
+   *   Discretizes -div(k(x) grad T) + gamma*phi*(T - T_body) = f(x) on [-1, 1]^2
+   *   using straight-sided Lagrange elements (Q1, Q2, P1, P2), row-sum lumped
+   *   penalty on linear elements (consistent on quadratic), natural Neumann and
+   *   Robin edge integrals, and O(nnz) symmetric Dirichlet elimination.
+   *
+   * Args:
+   *   params: Simulation parameter dictionary matching the local REST API schema.
+   *
+   * Returns:
+   *   Object containing summary metrics, nodal fields, and mesh export data.
+   */
   function solve2D(params) {
     const tAsm0 = performance.now();
     const elemType = params.element || "Q1";
@@ -665,7 +778,8 @@
     const dNdx = new Float64Array(nEn), dNdy = new Float64Array(nEn);
     const Ke = new Float64Array(nEn * nEn);
     const Fe = new Float64Array(nEn);
-    const enforceBody = (params.bc === "heated_body");
+    const enforceBody = (params.bc === "heated_body") ||
+                        (params.bc === "custom" && Boolean(params.pin_body));
 
     for (let e = 0; e < elements.length; e++) {
       const conn = elements[e];
@@ -734,27 +848,84 @@
       }
     }
 
-    // Robin BC on East wall for convective mode
-    if (params.bc === "convective") {
+    // Normalize per-wall custom BCs if requested (validated for coercivity)
+    let customWalls2D = null;
+    if (params.bc === "custom") {
+      const raw = params.wall_bcs || {};
+      customWalls2D = {};
+      let wellPosed = enforceBody;
+      for (const w of ["south", "east", "north", "west"]) {
+        const entry = raw[w] || { type: "insulated", value: 0, h: 5 };
+        const type = String(entry.type || "insulated");
+        if (!["dirichlet", "neumann", "insulated", "robin"].includes(type)) {
+          throw new Error(`Unsupported 2D wall BC type for ${w}: ${type}`);
+        }
+        const value = type === "insulated" ? 0 : requireFinite(`${w} value`, entry.value !== undefined ? entry.value : 0);
+        const hVal = type === "robin" ? requirePositive(`${w} h`, entry.h !== undefined ? entry.h : 5) : 5;
+        if (type === "dirichlet" || type === "robin") wellPosed = true;
+        customWalls2D[w] = { type, value, h: hVal };
+      }
+      if (!wellPosed) {
+        throw new Error(
+          "Custom wall BCs require at least one Dirichlet or Robin wall (or pinned object temperature) for a unique solution."
+        );
+      }
+    }
+
+    // Natural boundary conditions (Neumann flux & Robin convective) along 2D edges
+    const integrateEdge2D = (edgeName, bcCfg) => {
+      if (bcCfg.type === "dirichlet" || bcCfg.type === "insulated") return;
       const q1 = gauss1D(order === 2 ? 3 : 2);
-      const hConv = 5.0;
-      for (let j = 0; j < ny; j++) {
-        const seg = order === 1
-          ? [j * nnx + (nnx - 1), (j + 1) * nnx + (nnx - 1)]
-          : [(2 * j) * nnx + (nnx - 1), (2 * j + 1) * nnx + (nnx - 1), (2 * j + 2) * nnx + (nnx - 1)];
+      const count = (edgeName === "south" || edgeName === "north") ? nx : ny;
+      for (let k = 0; k < count; k++) {
+        let seg;
+        if (edgeName === "south") {
+          seg = order === 1 ? [k, k + 1] : [2 * k, 2 * k + 1, 2 * k + 2];
+        } else if (edgeName === "east") {
+          const col = nnx - 1;
+          seg = order === 1
+            ? [k * nnx + col, (k + 1) * nnx + col]
+            : [(2 * k) * nnx + col, (2 * k + 1) * nnx + col, (2 * k + 2) * nnx + col];
+        } else if (edgeName === "north") {
+          const base = (nny - 1) * nnx;
+          seg = order === 1
+            ? [base + (nx - k), base + (nx - k - 1)]
+            : [base + (2 * nx - 2 * k), base + (2 * nx - 2 * k - 1), base + (2 * nx - 2 * k - 2)];
+        } else {
+          seg = order === 1
+            ? [(ny - k) * nnx, (ny - k - 1) * nnx]
+            : [(2 * ny - 2 * k) * nnx, (2 * ny - 2 * k - 1) * nnx, (2 * ny - 2 * k - 2) * nnx];
+        }
         for (const [xi, w] of q1) {
           const s1 = shape1D(order, xi);
-          let dydxi = 0;
-          for (let a = 0; a < seg.length; a++) dydxi += s1.dN[a] * coordsY[seg[a]];
-          const ds = Math.abs(dydxi) * w;
+          let dxdxi = 0, dydxi = 0;
           for (let a = 0; a < seg.length; a++) {
-            F[seg[a]] += hConv * s1.N[a] * tFluid * ds;
-            const row = rowMaps[seg[a]];
-            for (let b = 0; b < seg.length; b++) {
-              row.set(seg[b], (row.get(seg[b]) || 0) + hConv * s1.N[a] * s1.N[b] * ds);
+            dxdxi += s1.dN[a] * coordsX[seg[a]];
+            dydxi += s1.dN[a] * coordsY[seg[a]];
+          }
+          const ds = Math.hypot(dxdxi, dydxi) * w;
+          if (bcCfg.type === "neumann") {
+            for (let a = 0; a < seg.length; a++) {
+              F[seg[a]] -= s1.N[a] * bcCfg.value * ds;
+            }
+          } else if (bcCfg.type === "robin") {
+            for (let a = 0; a < seg.length; a++) {
+              F[seg[a]] += bcCfg.h * s1.N[a] * bcCfg.value * ds;
+              const row = rowMaps[seg[a]];
+              for (let b = 0; b < seg.length; b++) {
+                row.set(seg[b], (row.get(seg[b]) || 0) + bcCfg.h * s1.N[a] * s1.N[b] * ds);
+              }
             }
           }
         }
+      }
+    };
+
+    if (params.bc === "convective") {
+      integrateEdge2D("east", { type: "robin", value: tFluid, h: 5.0 });
+    } else if (customWalls2D) {
+      for (const w of ["south", "east", "north", "west"]) {
+        integrateEdge2D(w, customWalls2D[w]);
       }
     }
 
@@ -766,22 +937,40 @@
     };
     const hasExact = (params.bc === "benchmark" && params.geometry === "circle" && Math.abs(srcVal) < 1e-15);
 
-    // Dirichlet symmetric elimination
+    // Dirichlet symmetric elimination (order matches C++: South, East, North, West)
     const isDir = new Uint8Array(nNodes), dirVal = new Float64Array(nNodes);
-    for (let j = 0; j < nny; j++) {
-      for (let i = 0; i < nnx; i++) {
-        const id = j * nnx + i;
-        const onW = i === 0, onE = i === nnx - 1, onS = j === 0, onN = j === nny - 1;
-        if (!(onW || onE || onS || onN)) continue;
-        if (params.bc === "benchmark") {
-          isDir[id] = 1; dirVal[id] = exactFn(coordsX[id], coordsY[id]);
-        } else if (params.bc === "heated_body") {
-          isDir[id] = 1; dirVal[id] = tFluid;
-        } else if (params.bc === "heated_plate") {
-          if (onW) { isDir[id] = 1; dirVal[id] = tBody; }
-          else if (onE) { isDir[id] = 1; dirVal[id] = tFluid; }
-        } else if (params.bc === "convective") {
-          if (onW) { isDir[id] = 1; dirVal[id] = tBody; }
+    if (customWalls2D) {
+      const setEdgeDir = (edgeName, val) => {
+        if (edgeName === "south") {
+          for (let i = 0; i < nnx; i++) { isDir[i] = 1; dirVal[i] = val; }
+        } else if (edgeName === "east") {
+          for (let j = 0; j < nny; j++) { const id = j * nnx + (nnx - 1); isDir[id] = 1; dirVal[id] = val; }
+        } else if (edgeName === "north") {
+          const base = (nny - 1) * nnx;
+          for (let i = 0; i < nnx; i++) { isDir[base + i] = 1; dirVal[base + i] = val; }
+        } else {
+          for (let j = 0; j < nny; j++) { const id = j * nnx; isDir[id] = 1; dirVal[id] = val; }
+        }
+      };
+      for (const w of ["south", "east", "north", "west"]) {
+        if (customWalls2D[w].type === "dirichlet") setEdgeDir(w, customWalls2D[w].value);
+      }
+    } else {
+      for (let j = 0; j < nny; j++) {
+        for (let i = 0; i < nnx; i++) {
+          const id = j * nnx + i;
+          const onW = i === 0, onE = i === nnx - 1, onS = j === 0, onN = j === nny - 1;
+          if (!(onW || onE || onS || onN)) continue;
+          if (params.bc === "benchmark") {
+            isDir[id] = 1; dirVal[id] = exactFn(coordsX[id], coordsY[id]);
+          } else if (params.bc === "heated_body") {
+            isDir[id] = 1; dirVal[id] = tFluid;
+          } else if (params.bc === "heated_plate") {
+            if (onW) { isDir[id] = 1; dirVal[id] = tBody; }
+            else if (onE) { isDir[id] = 1; dirVal[id] = tFluid; }
+          } else if (params.bc === "convective") {
+            if (onW) { isDir[id] = 1; dirVal[id] = tBody; }
+          }
         }
       }
     }
@@ -871,6 +1060,21 @@
     };
   }
 
+  /**
+   * Assembles and solves a 3D Immersed Boundary Thermal Poisson problem.
+   *
+   * Mathematical Background:
+   *   Discretizes -div(k(x) grad T) + gamma*phi*(T - T_body) = f(x) on [-1, 1]^3
+   *   using trilinear H1, triquadratic H2, or 6-tet Kuhn T1 elements, matching
+   *   2D boundary face patches (Q1, Q2, P1) for Neumann/Robin conditions, and
+   *   symmetric Dirichlet elimination.
+   *
+   * Args:
+   *   params: Simulation parameter dictionary matching the local REST API schema.
+   *
+   * Returns:
+   *   Object containing summary metrics, nodal fields, and mesh export data.
+   */
   function solve3D(params) {
     const tAsm0 = performance.now();
     const elemType = params.element || "H1";
@@ -966,7 +1170,8 @@
     const dNdx = new Float64Array(nEn), dNdy = new Float64Array(nEn), dNdz = new Float64Array(nEn);
     const Ke = new Float64Array(nEn * nEn);
     const Fe = new Float64Array(nEn);
-    const enforceBody = (params.bc === "heated_body");
+    const enforceBody = (params.bc === "heated_body") ||
+                        (params.bc === "custom" && Boolean(params.pin_body));
 
     for (let e = 0; e < elements.length; e++) {
       const conn = elements[e];
@@ -1044,49 +1249,91 @@
       }
     }
 
-    // Robin convective BC on XMax face (matches C++ Mesh3D boundary patch traces)
-    if (params.bc === "convective") {
+    // Normalize per-face custom 3D BCs if requested (validated for coercivity)
+    let customFaces3D = null;
+    if (params.bc === "custom") {
+      const raw = params.wall_bcs || {};
+      customFaces3D = {};
+      let wellPosed = enforceBody;
+      for (const f of ["xmin", "xmax", "ymin", "ymax", "zmin", "zmax"]) {
+        const entry = raw[f] || { type: "insulated", value: 0, h: 5 };
+        const type = String(entry.type || "insulated");
+        if (!["dirichlet", "neumann", "insulated", "robin"].includes(type)) {
+          throw new Error(`Unsupported 3D face BC type for ${f}: ${type}`);
+        }
+        const value = type === "insulated" ? 0 : requireFinite(`${f} value`, entry.value !== undefined ? entry.value : 0);
+        const hVal = type === "robin" ? requirePositive(`${f} h`, entry.h !== undefined ? entry.h : 5) : 5;
+        if (type === "dirichlet" || type === "robin") wellPosed = true;
+        customFaces3D[f] = { type, value, h: hVal };
+      }
+      if (!wellPosed) {
+        throw new Error(
+          "Custom 3D wall BCs require at least one Dirichlet or Robin face (or pinned object temperature) for a unique solution."
+        );
+      }
+    }
+
+    // Natural boundary conditions (Neumann flux & Robin convective) on 3D faces
+    const integrateFace3D = (faceName, bcCfg) => {
+      if (bcCfg.type === "dirichlet" || bcCfg.type === "insulated") return;
       const patchType = elemType === "H2" ? "Q2" : (elemType === "T1" ? "P1" : "Q1");
       const q2 = quad2D(patchType);
       const q2s = q2.map(q => shape2D(patchType, q[0], q[1]));
-      const hConv = 5.0;
       const dSbase = patchType === "P1" ? (h * h) : ((h * h) / 4);
+      const mapUV = (u, v) => {
+        if (faceName === "xmin") return nodeId(0, u, v);
+        if (faceName === "xmax") return nodeId(nnx - 1, u, v);
+        if (faceName === "ymin") return nodeId(u, 0, v);
+        if (faceName === "ymax") return nodeId(u, nny - 1, v);
+        if (faceName === "zmin") return nodeId(u, v, 0);
+        return nodeId(u, v, nnz - 1);
+      };
+      const nu = (faceName === "xmin" || faceName === "xmax") ? ny : nx;
+      const nv = (faceName === "zmin" || faceName === "zmax") ? ny : nz;
       const integratePatch = (patch) => {
         for (let q = 0; q < q2.length; q++) {
           const sh = q2s[q], dS = dSbase * q2[q][2];
-          for (let a = 0; a < patch.length; a++) {
-            F[patch[a]] += hConv * sh.N[a] * tFluid * dS;
-            const row = rowMaps[patch[a]];
-            for (let b = 0; b < patch.length; b++) {
-              row.set(patch[b], (row.get(patch[b]) || 0) + hConv * sh.N[a] * sh.N[b] * dS);
+          if (bcCfg.type === "neumann") {
+            for (let a = 0; a < patch.length; a++) {
+              F[patch[a]] -= sh.N[a] * bcCfg.value * dS;
+            }
+          } else if (bcCfg.type === "robin") {
+            for (let a = 0; a < patch.length; a++) {
+              F[patch[a]] += bcCfg.h * sh.N[a] * bcCfg.value * dS;
+              const row = rowMaps[patch[a]];
+              for (let b = 0; b < patch.length; b++) {
+                row.set(patch[b], (row.get(patch[b]) || 0) + bcCfg.h * sh.N[a] * sh.N[b] * dS);
+              }
             }
           }
         }
       };
-      for (let kz = 0; kz < nz; kz++) {
-        for (let jy = 0; jy < ny; jy++) {
+      for (let v = 0; v < nv; v++) {
+        for (let u = 0; u < nu; u++) {
           if (patchType === "P1") {
-            const p00 = nodeId(nnx - 1, jy, kz);
-            const p10 = nodeId(nnx - 1, jy + 1, kz);
-            const p11 = nodeId(nnx - 1, jy + 1, kz + 1);
-            const p01 = nodeId(nnx - 1, jy, kz + 1);
+            const p00 = mapUV(u, v), p10 = mapUV(u + 1, v);
+            const p11 = mapUV(u + 1, v + 1), p01 = mapUV(u, v + 1);
             integratePatch([p00, p10, p11]);
             integratePatch([p00, p11, p01]);
           } else if (patchType === "Q1") {
-            integratePatch([
-              nodeId(nnx - 1, jy, kz), nodeId(nnx - 1, jy + 1, kz),
-              nodeId(nnx - 1, jy + 1, kz + 1), nodeId(nnx - 1, jy, kz + 1)
-            ]);
+            integratePatch([mapUV(u, v), mapUV(u + 1, v), mapUV(u + 1, v + 1), mapUV(u, v + 1)]);
           } else {
+            const u0 = 2 * u, u1 = 2 * u + 1, u2 = 2 * u + 2;
+            const v0 = 2 * v, v1 = 2 * v + 1, v2 = 2 * v + 2;
             integratePatch([
-              nodeId(nnx - 1, 2 * jy, 2 * kz), nodeId(nnx - 1, 2 * jy + 2, 2 * kz),
-              nodeId(nnx - 1, 2 * jy + 2, 2 * kz + 2), nodeId(nnx - 1, 2 * jy, 2 * kz + 2),
-              nodeId(nnx - 1, 2 * jy + 1, 2 * kz), nodeId(nnx - 1, 2 * jy + 2, 2 * kz + 1),
-              nodeId(nnx - 1, 2 * jy + 1, 2 * kz + 2), nodeId(nnx - 1, 2 * jy, 2 * kz + 1),
-              nodeId(nnx - 1, 2 * jy + 1, 2 * kz + 1)
+              mapUV(u0, v0), mapUV(u2, v0), mapUV(u2, v2), mapUV(u0, v2),
+              mapUV(u1, v0), mapUV(u2, v1), mapUV(u1, v2), mapUV(u0, v1), mapUV(u1, v1)
             ]);
           }
         }
+      }
+    };
+
+    if (params.bc === "convective") {
+      integrateFace3D("xmax", { type: "robin", value: tFluid, h: 5.0 });
+    } else if (customFaces3D) {
+      for (const f of ["xmin", "xmax", "ymin", "ymax", "zmin", "zmax"]) {
+        integrateFace3D(f, customFaces3D[f]);
       }
     }
 
@@ -1099,23 +1346,48 @@
     };
     const hasExact = (params.bc === "benchmark" && params.geometry === "sphere" && Math.abs(srcVal) < 1e-15);
 
+    // Dirichlet symmetric elimination (face order matches C++: XMin..ZMax)
     const isDir = new Uint8Array(nNodes), dirVal = new Float64Array(nNodes);
-    for (let k = 0; k < nnz; k++) {
-      for (let j = 0; j < nny; j++) {
-        for (let i = 0; i < nnx; i++) {
-          const onX0 = i === 0, onX1 = i === nnx - 1;
-          const onBnd = onX0 || onX1 || j === 0 || j === nny - 1 || k === 0 || k === nnz - 1;
-          if (!onBnd) continue;
-          const id = nodeId(i, j, k);
-          if (params.bc === "benchmark") {
-            isDir[id] = 1; dirVal[id] = exactFn(coordsX[id], coordsY[id], coordsZ[id]);
-          } else if (params.bc === "heated_body") {
-            isDir[id] = 1; dirVal[id] = tFluid;
-          } else if (params.bc === "heated_plate") {
-            if (onX0) { isDir[id] = 1; dirVal[id] = tBody; }
-            else if (onX1) { isDir[id] = 1; dirVal[id] = tFluid; }
-          } else if (params.bc === "convective") {
-            if (onX0) { isDir[id] = 1; dirVal[id] = tBody; }
+    if (customFaces3D) {
+      const setFaceDir = (faceName, val) => {
+        if (faceName === "xmin" || faceName === "xmax") {
+          const iFix = faceName === "xmin" ? 0 : nnx - 1;
+          for (let k = 0; k < nnz; k++) for (let j = 0; j < nny; j++) {
+            const id = nodeId(iFix, j, k); isDir[id] = 1; dirVal[id] = val;
+          }
+        } else if (faceName === "ymin" || faceName === "ymax") {
+          const jFix = faceName === "ymin" ? 0 : nny - 1;
+          for (let k = 0; k < nnz; k++) for (let i = 0; i < nnx; i++) {
+            const id = nodeId(i, jFix, k); isDir[id] = 1; dirVal[id] = val;
+          }
+        } else {
+          const kFix = faceName === "zmin" ? 0 : nnz - 1;
+          for (let j = 0; j < nny; j++) for (let i = 0; i < nnx; i++) {
+            const id = nodeId(i, j, kFix); isDir[id] = 1; dirVal[id] = val;
+          }
+        }
+      };
+      for (const f of ["xmin", "xmax", "ymin", "ymax", "zmin", "zmax"]) {
+        if (customFaces3D[f].type === "dirichlet") setFaceDir(f, customFaces3D[f].value);
+      }
+    } else {
+      for (let k = 0; k < nnz; k++) {
+        for (let j = 0; j < nny; j++) {
+          for (let i = 0; i < nnx; i++) {
+            const onX0 = i === 0, onX1 = i === nnx - 1;
+            const onBnd = onX0 || onX1 || j === 0 || j === nny - 1 || k === 0 || k === nnz - 1;
+            if (!onBnd) continue;
+            const id = nodeId(i, j, k);
+            if (params.bc === "benchmark") {
+              isDir[id] = 1; dirVal[id] = exactFn(coordsX[id], coordsY[id], coordsZ[id]);
+            } else if (params.bc === "heated_body") {
+              isDir[id] = 1; dirVal[id] = tFluid;
+            } else if (params.bc === "heated_plate") {
+              if (onX0) { isDir[id] = 1; dirVal[id] = tBody; }
+              else if (onX1) { isDir[id] = 1; dirVal[id] = tFluid; }
+            } else if (params.bc === "convective") {
+              if (onX0) { isDir[id] = 1; dirVal[id] = tBody; }
+            }
           }
         }
       }

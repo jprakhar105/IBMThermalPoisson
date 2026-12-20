@@ -154,20 +154,31 @@ where $T(\mathbf{x})$ is the temperature field and $f(\mathbf{x})$ is a volumetr
 \end{equation}
 Here $\jump{\cdot}_{\Gamma_I}$ denotes the jump across $\Gamma_I$ and $\mathbf{n}$ is the unit outward normal.
 
+\subsection{Why Use the Immersed Boundary Method?}
+Traditional finite element workflows build a body-fitted mesh whose element edges trace every curve and corner of the solid object. That works well for a single static part, yet it quickly becomes a bottleneck whenever a designer moves an object, rotates a fin, or tests a dozen competing shapes. Each change forces a brand-new mesh, and sharp corners or narrow gaps can easily produce distorted cells that degrade solver stability.
+
+The \textbf{Immersed Boundary Method (IBM)}, introduced by Charles Peskin for coupled fluid-structure problems and widely adapted to heat transfer as a fictitious-domain technique, takes a much simpler route. One clean, structured grid covers the entire bounding box from wall to wall. The solid object then lives implicitly inside that fixed grid, identified at any coordinate $\mathbf{x}$ by a smooth Signed Distance Field $d(\mathbf{x})$ rather than by mesh vertices. Moving a circle across the domain, rotating an ellipse, or carving cooling holes through a block takes zero remeshing; the solver simply re-evaluates $d(\mathbf{x})$ on the same Cartesian grid.
+
+In a steady-state thermal finite element solver, the IBM enters the equations in two distinct ways depending on the physical problem:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Conjugate Two-Material Conduction:} Both the solid ($\Omega_1$) and the surrounding fluid ($\Omega_2$) conduct heat with different conductivities $k_1$ and $k_2$. Because the weak form integrates $k(\mathbf{x})\,\grad v \cdot \grad T$ over the whole domain, temperature continuity $\jump{T}=0$ is built directly into the continuous basis functions, while heat-flux continuity $\jump{k\,\partial T/\partial n}=0$ emerges naturally from integration by parts. Cells sliced by the object boundary, often called \emph{cut cells}, feel both materials through either sub-cell Gauss-point sampling or a thin smoothed transition layer.
+  \item \textbf{Isothermal Solid via Volume Penalization:} When an immersed object acts as a constant-temperature heater or cold sink held at $T_{\text{body}}$, cutting a hole out of the mesh is still unnecessary. Instead, the solver adds a strong volumetric reaction term $\gamma\,\phi(\mathbf{x})\,(T - T_{\text{body}})$ inside $\Omega_1$. Outside the solid, $\phi = 0$ and the heat equation is untouched. Inside the solid, the large weight $\gamma$ pulls the temperature tightly toward $T_{\text{body}}$, turning a geometric boundary condition into a smooth algebraic term on the regular grid.
+\end{enumerate}
+
 \subsection{Wall Conditions and Heated Objects}
-Each face of the outer domain $\partial \Omega = \Gamma_D \cup \Gamma_N \cup \Gamma_R$ accepts one of three standard thermal conditions:
+Each face of the outer domain $\partial \Omega = \Gamma_D \cup \Gamma_N \cup \Gamma_R$ accepts one of three standard thermal conditions, which can be chosen from built-in presets or assigned independently per wall:
 \begin{align}
   T(\mathbf{x}) &= g_D(\mathbf{x}) && \text{on } \Gamma_D \quad \text{(fixed temperature)}, \label{eq:bc_dirichlet} \\
   -k(\mathbf{x})\,\frac{\partial T}{\partial n} &= q_n(\mathbf{x}) && \text{on } \Gamma_N \quad \text{(fixed flux; } q_n = 0 \text{ insulated)}, \label{eq:bc_neumann} \\
   -k(\mathbf{x})\,\frac{\partial T}{\partial n} &= h\bigl(T(\mathbf{x}) - T_\infty(\mathbf{x})\bigr) && \text{on } \Gamma_R \quad \text{(convective cooling, } h > 0\text{)}. \label{eq:bc_robin}
 \end{align}
 
-In many practical cases, the immersed solid itself acts as a heater or cold sink held at a prescribed temperature $T_{\text{body}}$. Rather than cutting holes into the grid, the solver adds a penalty reaction term inside the object:
+Combining conjugate conduction with optional volume penalization inside the immersed solid gives the unified governing equation solved by the library:
 \begin{equation}
   -\grad \cdot \bigl(k(\mathbf{x})\,\grad T(\mathbf{x})\bigr) + \gamma\,\phi(\mathbf{x})\bigl(T(\mathbf{x}) - T_{\text{body}}\bigr) = f(\mathbf{x}) \qquad \text{in } \Omega.
   \label{eq:ibm_penalty}
 \end{equation}
-Here $\phi(\mathbf{x}) \in [0, 1]$ is the phase mask ($1$ inside the object, $0$ in the surrounding medium), and $\gamma = 10^4 \max(k_1, k_2) / h^2 > 0$ scales with the grid spacing $h$ to pin the solid temperature closely to $T_{\text{body}}$. For linear elements (\texttt{Q1}, \texttt{P1}, \texttt{H1}, \texttt{T1}), the penalty mass term is row-sum lumped onto the matrix diagonal so the discrete maximum principle holds and nodal temperatures remain strictly bounded between $T_{\text{fluid}}$ and $T_{\text{body}}$; quadratic elements (\texttt{Q2}, \texttt{P2}, \texttt{H2}) retain the consistent mass form.
+Here $\phi(\mathbf{x}) \in [0, 1]$ is the phase mask ($1$ inside the object, $0$ in the surrounding medium), and $\gamma = 10^4 \max(k_1, k_2) / h^2 > 0$ scales inversely with cell area so the penalty stays dominant at every grid spacing $h$. For linear elements (\texttt{Q1}, \texttt{P1}, \texttt{H1}, \texttt{T1}), the penalty mass integral is row-sum lumped onto the matrix diagonal. That removes positive off-diagonal couplings inside cut cells, preserves the discrete maximum principle, and keeps every nodal temperature strictly between $T_{\text{fluid}}$ and $T_{\text{body}}$ with no overshoot. Quadratic elements (\texttt{Q2}, \texttt{P2}, \texttt{H2}) retain the consistent mass form.
 
 % =============================================================================
 \section{Weak Formulation and Error Norms}
@@ -281,9 +292,10 @@ Rigid translations and rotations (\texttt{TransformedGeometry}) preserve exact E
 % =============================================================================
 
 \subsection{Turning Distance into a Material Mask}
-Across a transition band of half-width $\varepsilon = \alpha h$, the solver maps signed distance $d(\mathbf{x})$ to a phase indicator $\phi(\mathbf{x}) \in [0, 1]$ using one of four selectable models:
+How an immersed solver treats cut cells directly shapes both accuracy and smoothness near the solid edge. Across a transition band of half-width $\varepsilon = \alpha h$ (controlled by \texttt{--eps-factor}), the solver maps signed distance $d(\mathbf{x})$ to a phase indicator $\phi(\mathbf{x}) \in [0, 1]$ using one of four selectable IBM models:
 \begin{enumerate}[leftmargin=1.8em]
-  \item \textbf{Smooth Cosine (\texttt{DiffuseCosine}, $C^1$-smooth)}:
+  \item \textbf{Sharp Quadrature Sampling (\texttt{SharpGaussPoint}, default):} Tests $d(\mathbf{x}_q) < 0$ directly at each Gauss integration point inside every element. When an object edge slices across a cell, some quadrature points land inside the solid ($k_1$) and others land in the fluid ($k_2$), giving each cut cell an automatic sub-cell volume weighting without introducing an artificial smear width $\varepsilon$.
+  \item \textbf{Smooth Cosine (\texttt{DiffuseCosine}, $C^1$-smooth):}
   \begin{equation}
     \phi(d) = \begin{cases}
       1, & d \le -\varepsilon, \\
@@ -291,13 +303,13 @@ Across a transition band of half-width $\varepsilon = \alpha h$, the solver maps
       0, & d \ge \varepsilon.
     \end{cases}
   \end{equation}
-  Values are sampled at grid nodes and interpolated smoothly inside each element.
-  \item \textbf{Smooth Hyperbolic Tangent (\texttt{DiffuseTanh}, $C^\infty$-smooth)}:
+  This classic Peskin-style cosine kernel has zero slope at $d = \pm\varepsilon$ and stays compactly supported inside a band of width $2\varepsilon$. Values are sampled at grid nodes and interpolated smoothly inside each cell.
+  \item \textbf{Smooth Hyperbolic Tangent (\texttt{DiffuseTanh}, $C^\infty$-smooth):}
   \begin{equation}
     \phi(d) = \frac{1}{2}\!\left(1 - \tanh\!\left(\frac{2d}{\varepsilon}\right)\right).
   \end{equation}
-  \item \textbf{Sharp Quadrature Sampling (\texttt{SharpGaussPoint})}: Tests $d(\mathbf{x}_q) < 0$ directly at every Gauss integration point inside cut cells.
-  \item \textbf{Sharp Cell-by-Cell (\texttt{SharpElementWise})}: Evaluates $d$ once at each element centroid and assigns a uniform conductivity to the whole cell.
+  This infinitely smooth profile avoids any cutoff kink at $d = \pm\varepsilon$, reaching roughly $96.4\%$ of the full material jump across $[-\varepsilon, +\varepsilon]$.
+  \item \textbf{Sharp Cell-by-Cell (\texttt{SharpElementWise}):} Evaluates $d$ once at each element centroid and assigns a uniform phase and conductivity to the whole cell, producing a classic stair-stepped voxel representation useful as a baseline comparison.
 \end{enumerate}
 
 \subsection{Arithmetic vs. Harmonic Mixing}
@@ -548,7 +560,8 @@ Pre-built executables for Windows and Linux are published automatically under th
     \texttt{--k1 --k2} & Solid object conductivity $k_1$ and surrounding fluid conductivity $k_2$. \\
     \texttt{--interface <model>} & \texttt{diffuse\_cosine}, \texttt{diffuse\_tanh}, \texttt{sharp\_gauss}, or \texttt{sharp\_element}. \\
     \texttt{--blending <rule>} & \texttt{arithmetic} or \texttt{harmonic} conductivity mixing. \\
-    \texttt{--bc <preset>} & \texttt{benchmark}, \texttt{heated\_body}, \texttt{heated\_plate}, or \texttt{convective}. \\
+    \texttt{--bc <preset>} & \texttt{benchmark}, \texttt{heated\_body}, \texttt{heated\_plate}, \texttt{convective}, or \texttt{custom}. \\
+    \texttt{--wall-bcs <spec>} & Per-wall conditions for \texttt{--bc custom} (\texttt{wall:type:val:h;...}); pair with \texttt{--pin-body} to fix object temperature too. \\
     \texttt{--t-body --t-fluid --source} & Object or hot-wall temperature, fluid or cold-wall temperature, and volumetric heat source $f$. \\
     \texttt{--solver --precond} & Krylov method (\texttt{cg} or \texttt{bicgstab}) and preconditioner (\texttt{ssor}, \texttt{jacobi}, or \texttt{none}). \\
     \texttt{--convergence} & Runs an automated mesh-refinement sweep and exports \texttt{\_convergence.csv}. \\
@@ -560,7 +573,7 @@ Pre-built executables for Windows and Linux are published automatically under th
 \subsection{Interactive Web Workbench}
 The live browser interface at \href{https://jprakhar105.github.io/IBMThermalPoisson/}{\texttt{jprakhar105.github.io/IBMThermalPoisson}} runs directly in any modern desktop or mobile browser with no installation. Locally, \texttt{python gui/server.py} launches the exact same interface connected to the compiled C++17 executable.
 
-The workbench opens on the centered 2D circle benchmark so you can compare simulated and exact temperatures side by side on a shared color scale, or toggle to the Difference Map and 2D Object Cutaway view. It calculates heat flux $\mathbf{q} = -k\grad T$, traces curved 4th-order Runge-Kutta (RK4) heat-flow streamlines with directional arrows, overlays isotherms, and updates a movable line-profile cut in real time. Switching to 3D renders filled volumes, thermal shells, or orthogonal slices inside a centered $[-1, 1]^3$ cube with an optional front-half cutaway and XY/XZ/YZ cross-section navigator. A built-in composite builder also lets you combine up to eight shapes interactively with a live domain preview.
+The workbench opens on the centered 2D circle benchmark so you can compare simulated and exact temperatures side by side on a shared color scale, or toggle to the Difference Map and 2D Object Cutaway view. From the left panel, you can switch between built-in thermal presets or select Custom Wall Conditions to assign fixed temperature (Dirichlet), prescribed heat flux (Neumann), insulated walls, or convective cooling (Robin) independently on every face, with an optional toggle to pin the immersed solid temperature. The interface calculates heat flux $\mathbf{q} = -k\grad T$, traces curved 4th-order Runge-Kutta (RK4) heat-flow streamlines with directional arrows, overlays isotherms, and updates a movable line-profile cut in real time. Switching to 3D renders filled volumes, thermal shells, or orthogonal slices inside a centered $[-1, 1]^3$ cube with an optional front-half cutaway and XY/XZ/YZ cross-section navigator. A built-in composite builder also lets you combine up to eight shapes interactively with a live domain preview.
 
 \subsection{Building Locally}
 \begin{lstlisting}[language=bash, caption={Building from source and starting the local web workbench.}]

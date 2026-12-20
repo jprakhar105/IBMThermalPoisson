@@ -97,6 +97,32 @@ def test_cli_end_to_end(binary: Path) -> None:
             bad = run_cli(binary, [*flags, "--output", str(tmp_path / "bad")])
             assert bad.returncode != 0, f"CLI should have rejected {flags}"
 
+        # 5. Custom per-wall BCs in 2D and 3D (plus rejection of pure-Neumann).
+        prefix_cust = tmp_path / "custom2d"
+        proc_cust = run_cli(
+            binary,
+            [
+                "--dim", "2",
+                "--nx", "12",
+                "--bc", "custom",
+                "--wall-bcs", "west:dirichlet:80:0;east:robin:20:4;south:neumann:-5:0;north:insulated:0:0",
+                "--output", str(prefix_cust),
+            ],
+        )
+        assert proc_cust.returncode == 0, f"Custom 2D wall BCs failed: {proc_cust.stderr}"
+
+        bad_neumann = run_cli(
+            binary,
+            [
+                "--dim", "2",
+                "--nx", "8",
+                "--bc", "custom",
+                "--wall-bcs", "west:insulated:0:0;east:insulated:0:0;south:insulated:0:0;north:insulated:0:0",
+                "--output", str(tmp_path / "bad_neumann"),
+            ],
+        )
+        assert bad_neumann.returncode != 0, "Pure-Neumann custom BCs without anchor should be rejected"
+
 
 def test_hardened_server(binary: Path) -> None:
     import http.server
@@ -139,6 +165,42 @@ def test_hardened_server(binary: Path) -> None:
         assert body2["summary"]["grid_capped"] is True
         assert body2["summary"]["used_nx"] == 4
         assert len(body2["summary"]["warnings"]) >= 1
+
+        # 2b. Custom per-wall BCs through /api/solve succeed, while pure-Neumann returns 400.
+        st_cust, body_cust = post_json(
+            {
+                "dim": 2,
+                "nx": 10,
+                "element": "Q1",
+                "bc": "custom",
+                "pin_body": False,
+                "wall_bcs": {
+                    "west": {"type": "dirichlet", "value": 90.0, "h": 5.0},
+                    "east": {"type": "robin", "value": 20.0, "h": 4.0},
+                    "south": {"type": "neumann", "value": -5.0, "h": 5.0},
+                    "north": {"type": "insulated", "value": 0.0, "h": 5.0},
+                },
+            },
+            origin=f"http://127.0.0.1:{port}",
+        )
+        assert st_cust == 200 and body_cust["summary"]["converged"] is True, f"Custom BC API failed: {body_cust}"
+
+        st_sing, _ = post_json(
+            {
+                "dim": 2,
+                "nx": 8,
+                "bc": "custom",
+                "pin_body": False,
+                "wall_bcs": {
+                    "west": {"type": "insulated"},
+                    "east": {"type": "insulated"},
+                    "south": {"type": "insulated"},
+                    "north": {"type": "insulated"},
+                },
+            },
+            origin=f"http://127.0.0.1:{port}",
+        )
+        assert st_sing == 400, f"Expected 400 for pure-Neumann custom BCs, got {st_sing}"
 
         # 3. Invalid parameters (NaN / negative radius / zero eps_factor) return 400.
         for bad_payload in [

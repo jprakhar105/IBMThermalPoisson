@@ -84,6 +84,34 @@ const cases = [
     element: "T1", nx: 5, k1: 2.0, k2: 8.0, interface: "sharp_gauss",
     eps_factor: 1.5, blending: "arithmetic", bc: "convective",
     t_body: 100.0, t_fluid: 20.0, source: 0.0, solver: "cg", precond: "ssor"
+  },
+  {
+    name: "2D Q1 custom per-wall BCs (Dirichlet + Robin + Neumann + pin_body)",
+    dim: 2, geometry: "circle", cx: 0.0, cy: 0.0, cz: 0.0, radius: 0.4, angle: 0.0,
+    element: "Q1", nx: 12, k1: 2.0, k2: 8.0, interface: "sharp_gauss",
+    eps_factor: 2.0, blending: "arithmetic", bc: "custom", pin_body: true,
+    wall_bcs: {
+      west: { type: "dirichlet", value: 90.0, h: 5.0 },
+      east: { type: "robin", value: 20.0, h: 4.0 },
+      south: { type: "neumann", value: -8.0, h: 5.0 },
+      north: { type: "insulated", value: 0.0, h: 5.0 }
+    },
+    t_body: 75.0, t_fluid: 20.0, source: 0.0, solver: "cg", precond: "ssor"
+  },
+  {
+    name: "3D H1 custom per-face BCs (Dirichlet + Robin + Neumann)",
+    dim: 3, geometry: "sphere", cx: 0.0, cy: 0.0, cz: 0.0, radius: 0.45, angle: 0.0,
+    element: "H1", nx: 5, k1: 2.0, k2: 8.0, interface: "sharp_gauss",
+    eps_factor: 1.5, blending: "arithmetic", bc: "custom", pin_body: false,
+    wall_bcs: {
+      xmin: { type: "dirichlet", value: 100.0, h: 5.0 },
+      xmax: { type: "robin", value: 20.0, h: 6.0 },
+      ymin: { type: "neumann", value: -5.0, h: 5.0 },
+      ymax: { type: "insulated", value: 0.0, h: 5.0 },
+      zmin: { type: "insulated", value: 0.0, h: 5.0 },
+      zmax: { type: "insulated", value: 0.0, h: 5.0 }
+    },
+    t_body: 100.0, t_fluid: 20.0, source: 0.0, solver: "cg", precond: "ssor"
   }
 ];
 
@@ -117,6 +145,13 @@ try {
       "--output", prefix,
       "--json-summary", summaryPath
     ];
+    if (c.bc === "custom" && c.wall_bcs) {
+      const spec = Object.entries(c.wall_bcs)
+        .map(([w, cfg]) => `${w}:${cfg.type}:${cfg.value}:${cfg.h}`)
+        .join(";");
+      args.push("--wall-bcs", spec);
+      if (c.pin_body) args.push("--pin-body");
+    }
 
     execFileSync(binary, args, { stdio: "pipe" });
     const cppSummary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));

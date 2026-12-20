@@ -30,7 +30,25 @@ double norm2(const std::vector<double>& v) {
   return std::sqrt(dotProduct(v, v));
 }
 
-// Applies z = M^{-1} r for the selected preconditioner.
+/**
+ * @brief Applies z = M^{-1} r for None, Jacobi, or matrix-free SSOR preconditioning.
+ *
+ * Mathematical Background:
+ *   Splitting an SPD matrix as A = D + L + U (U = L^T, D > 0), the SSOR
+ *   preconditioner M^{-1} = (D + omega U)^{-1} D (D + omega L)^{-1} is strictly
+ *   symmetric positive definite for omega in (0, 2). Because CSR row entries are
+ *   sorted by ascending column index, the forward lower sweep and backward upper
+ *   sweep execute directly on A with zero extra matrix storage.
+ *
+ * Args:
+ *   A: Sorted CSR system matrix.
+ *   inv_diag: Precomputed reciprocal diagonal entries 1 / A(i, i).
+ *   type: Selected preconditioner (None, Jacobi, or SSOR).
+ *   omega: SSOR relaxation parameter in (0, 2).
+ *   r: Input residual vector of length A.size().
+ *   z: Output preconditioned residual vector M^{-1} r.
+ *   work: Scratch buffer of length A.size() used for the SSOR forward sweep.
+ */
 void applyPreconditioner(const CSRMatrix& A,
                          const std::vector<double>& inv_diag,
                          PreconditionerType type, double omega,

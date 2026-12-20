@@ -59,7 +59,22 @@ double invert3x3(const double J[3][3], double invJ[3][3]) {
   return det;
 }
 
-// Integrates Neumann and Robin BCs over the 2D boundary surface patches.
+/**
+ * @brief Integrates 3D Neumann and Robin boundary conditions over surface patches.
+ *
+ * Mathematical Background:
+ *   Maps each 2D boundary patch (Q1 for H1, Q2 for H2, P1 for T1) from reference
+ *   coordinates (xi, eta) to physical 3D space with surface Jacobian
+ *   dS = ||dx/dxi x dx/deta||_2 dxi deta, assembling -int q_n N_i dS into F for
+ *   Neumann faces and +int h N_i N_j dS (K), +int h T_inf N_i dS (F) for Robin
+ *   convective faces.
+ *
+ * Args:
+ *   mesh: Structured 3D mesh providing face patches matching bulk element traces.
+ *   bcs: Per-face 3D boundary condition set.
+ *   K_map: Global sparse stiffness map accumulated in place.
+ *   F: Global load vector accumulated in place.
+ */
 void assembleNaturalBoundaryConditions3D(const Mesh3D& mesh,
                                          const BoundaryConditionSet3D& bcs,
                                          SparseRowMap& K_map,
@@ -130,7 +145,20 @@ void assembleNaturalBoundaryConditions3D(const Mesh3D& mesh,
   }
 }
 
-// Symmetric O(nnz) Dirichlet elimination for 3D systems.
+/**
+ * @brief Enforces 3D Dirichlet boundary conditions in O(nnz) symmetric form.
+ *
+ * Mathematical Background:
+ *   Moves known boundary contributions K_ij * g_j to F_i on all free rows and
+ *   replaces each Dirichlet row with the identity equation T_j = g_j so that
+ *   the 3D global stiffness matrix remains symmetric positive definite.
+ *
+ * Args:
+ *   mesh: Structured 3D mesh supplying face boundary nodes.
+ *   bcs: Per-face 3D boundary condition set.
+ *   K_map: Global sparse stiffness map modified in place.
+ *   F: Global load vector modified in place.
+ */
 void applyDirichletSymmetric3D(const Mesh3D& mesh,
                                const BoundaryConditionSet3D& bcs,
                                SparseRowMap& K_map,

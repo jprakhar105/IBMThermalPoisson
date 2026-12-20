@@ -66,7 +66,11 @@ void printUsage(const char* prog) {
       << "  --tol <double>        Solver relative residual tolerance > 0 (default: 1e-12)\n"
       << "  --max-iters <int>     Maximum Krylov iterations > 0 (default: 20000)\n"
       << "  --bc <preset>         Boundary preset (default: benchmark):\n"
-      << "                        benchmark | heated_plate | heated_body | convective\n"
+      << "                        benchmark | heated_plate | heated_body | convective | custom\n"
+      << "  --wall-bcs <spec>     Per-wall BCs for --bc custom: wall:type:val:h;...\n"
+      << "                        2D walls: west|east|south|north; 3D: xmin|xmax|ymin|ymax|zmin|zmax\n"
+      << "                        types: dirichlet | neumann | insulated | robin\n"
+      << "  --pin-body            In --bc custom mode, also pin immersed solid to --t-body\n"
       << "  --t-body <double>     Target body/hot-wall temperature (default: 100.0)\n"
       << "  --t-fluid <double>    Surrounding fluid/cold-wall temperature (default: 20.0)\n"
       << "  --source <double>     Constant volumetric heat source f (default: 0.0)\n"
@@ -333,6 +337,160 @@ PreconditionerType parsePrecond(const std::string& s) {
   throw std::invalid_argument("Unknown preconditioner: " + s);
 }
 
+/**
+ * @brief Parses a per-wall 2D boundary condition specification string.
+ *
+ * Scientific Role:
+ *   Maps user-supplied Dirichlet, Neumann, insulated, or convective Robin
+ *   conditions onto the four edges of the 2D computational box and checks
+ *   that the resulting elliptic boundary value problem is well-posed (at least
+ *   one Dirichlet/Robin edge or an active IBM solid temperature penalty).
+ *
+ * Args:
+ *   spec: Semicolon-delimited terms of form "wall:type:val:h" where wall is
+ *     west|east|south|north and type is dirichlet|neumann|insulated|robin.
+ *   pin_body: True if the immersed solid temperature penalty is active.
+ *
+ * Returns:
+ *   Populated BoundaryConditionSet for all four edges.
+ *
+ * Throws:
+ *   std::invalid_argument: On malformed terms, invalid Robin h <= 0, or a
+ *     pure-Neumann singular system without a reference temperature.
+ */
+BoundaryConditionSet parseWallBCs2D(const std::string& spec, bool pin_body) {
+  BoundaryConditionSet bcs;
+  bcs.set(BoundaryEdge::West, EdgeBoundaryCondition::adiabatic());
+  bcs.set(BoundaryEdge::East, EdgeBoundaryCondition::adiabatic());
+  bcs.set(BoundaryEdge::South, EdgeBoundaryCondition::adiabatic());
+  bcs.set(BoundaryEdge::North, EdgeBoundaryCondition::adiabatic());
+
+  auto terms = splitString(spec, ';');
+  if (terms.empty()) {
+    throw std::invalid_argument("--wall-bcs cannot be empty when --bc custom is used.");
+  }
+
+  for (const auto& term : terms) {
+    auto tok = splitString(term, ':');
+    if (tok.size() < 2) {
+      throw std::invalid_argument("Invalid 2D wall BC term: " + term);
+    }
+    const std::string& wall = tok[0];
+    const std::string& type = tok[1];
+    double val = (tok.size() >= 3) ? parseFiniteDouble("wall BC value", tok[2]) : 0.0;
+    double h = (tok.size() >= 4) ? parseFiniteDouble("wall BC h", tok[3]) : 5.0;
+
+    BoundaryEdge edge;
+    if (wall == "west" || wall == "xmin") edge = BoundaryEdge::West;
+    else if (wall == "east" || wall == "xmax") edge = BoundaryEdge::East;
+    else if (wall == "south" || wall == "ymin") edge = BoundaryEdge::South;
+    else if (wall == "north" || wall == "ymax") edge = BoundaryEdge::North;
+    else throw std::invalid_argument("Unknown 2D wall name: " + wall);
+
+    if (type == "dirichlet") {
+      bcs.set(edge, EdgeBoundaryCondition::dirichletConst(val));
+    } else if (type == "neumann") {
+      bcs.set(edge, EdgeBoundaryCondition::neumann([val](double, double) { return val; }));
+    } else if (type == "insulated" || type == "adiabatic") {
+      bcs.set(edge, EdgeBoundaryCondition::adiabatic());
+    } else if (type == "robin") {
+      bcs.set(edge, EdgeBoundaryCondition::robin(h, [val](double, double) { return val; }));
+    } else {
+      throw std::invalid_argument("Unknown wall BC type: " + type);
+    }
+  }
+
+  bool well_posed = pin_body;
+  for (int e = 0; e < 4; ++e) {
+    auto t = bcs.get(static_cast<BoundaryEdge>(e)).type;
+    if (t == BCType::Dirichlet || t == BCType::Robin) well_posed = true;
+  }
+  if (!well_posed) {
+    throw std::invalid_argument(
+        "Custom wall BCs require at least one Dirichlet or Robin wall (or --pin-body) "
+        "so the steady-state Poisson problem has a unique solution.");
+  }
+  return bcs;
+}
+
+/**
+ * @brief Parses a per-face 3D boundary condition specification string.
+ *
+ * Scientific Role:
+ *   Configures Dirichlet, Neumann, insulated, or Robin convective conditions
+ *   independently on the six faces of the 3D background box and verifies
+ *   coercivity (existence of a unique steady-state temperature solution).
+ *
+ * Args:
+ *   spec: Semicolon-delimited terms of form "face:type:val:h" where face is
+ *     xmin|xmax|ymin|ymax|zmin|zmax (aliases west|east|south|north|back|front).
+ *   pin_body: True if the immersed solid temperature penalty is active.
+ *
+ * Returns:
+ *   Populated BoundaryConditionSet3D for all six faces.
+ *
+ * Throws:
+ *   std::invalid_argument: On malformed terms, invalid Robin h <= 0, or a
+ *     pure-Neumann singular system without a reference temperature.
+ */
+BoundaryConditionSet3D parseWallBCs3D(const std::string& spec, bool pin_body) {
+  BoundaryConditionSet3D bcs;
+  for (int f = 0; f < 6; ++f) {
+    bcs.set(static_cast<BoundaryFace3D>(f), FaceBoundaryCondition3D::adiabatic());
+  }
+
+  auto terms = splitString(spec, ';');
+  if (terms.empty()) {
+    throw std::invalid_argument("--wall-bcs cannot be empty when --bc custom is used.");
+  }
+
+  for (const auto& term : terms) {
+    auto tok = splitString(term, ':');
+    if (tok.size() < 2) {
+      throw std::invalid_argument("Invalid 3D wall BC term: " + term);
+    }
+    const std::string& wall = tok[0];
+    const std::string& type = tok[1];
+    double val = (tok.size() >= 3) ? parseFiniteDouble("wall BC value", tok[2]) : 0.0;
+    double h = (tok.size() >= 4) ? parseFiniteDouble("wall BC h", tok[3]) : 5.0;
+
+    BoundaryFace3D face;
+    if (wall == "xmin" || wall == "west") face = BoundaryFace3D::XMin;
+    else if (wall == "xmax" || wall == "east") face = BoundaryFace3D::XMax;
+    else if (wall == "ymin" || wall == "south") face = BoundaryFace3D::YMin;
+    else if (wall == "ymax" || wall == "north") face = BoundaryFace3D::YMax;
+    else if (wall == "zmin" || wall == "back") face = BoundaryFace3D::ZMin;
+    else if (wall == "zmax" || wall == "front") face = BoundaryFace3D::ZMax;
+    else throw std::invalid_argument("Unknown 3D face name: " + wall);
+
+    if (type == "dirichlet") {
+      bcs.set(face, FaceBoundaryCondition3D::dirichletConst(val));
+    } else if (type == "neumann") {
+      bcs.set(face, FaceBoundaryCondition3D::neumann(
+                        [val](double, double, double) { return val; }));
+    } else if (type == "insulated" || type == "adiabatic") {
+      bcs.set(face, FaceBoundaryCondition3D::adiabatic());
+    } else if (type == "robin") {
+      bcs.set(face, FaceBoundaryCondition3D::robin(
+                        h, [val](double, double, double) { return val; }));
+    } else {
+      throw std::invalid_argument("Unknown 3D wall BC type: " + type);
+    }
+  }
+
+  bool well_posed = pin_body;
+  for (int f = 0; f < 6; ++f) {
+    auto t = bcs.get(static_cast<BoundaryFace3D>(f)).type;
+    if (t == BCType::Dirichlet || t == BCType::Robin) well_posed = true;
+  }
+  if (!well_posed) {
+    throw std::invalid_argument(
+        "Custom 3D wall BCs require at least one Dirichlet or Robin face (or --pin-body) "
+        "so the steady-state Poisson problem has a unique solution.");
+  }
+  return bcs;
+}
+
 void writeSummaryJSON(const std::string& path, int dim,
                       const std::string& geom_desc,
                       const std::string& elem_name,
@@ -379,6 +537,8 @@ int main(int argc, char* argv[]) {
     std::string csg_spec;
     std::string elem_str;
     std::string bc_preset = "benchmark";
+    std::string wall_bcs_spec;
+    bool pin_body = false;
     std::string output_prefix = "results_ibm";
     std::string json_summary_path;
     bool run_convergence = false;
@@ -457,6 +617,10 @@ int main(int argc, char* argv[]) {
         lin_cfg.max_iterations = parsePositiveInt(arg, requireVal(arg));
       } else if (arg == "--bc") {
         bc_preset = requireVal(arg);
+      } else if (arg == "--wall-bcs") {
+        wall_bcs_spec = requireVal(arg);
+      } else if (arg == "--pin-body") {
+        pin_body = true;
       } else if (arg == "--t-body") {
         t_body = parseFiniteDouble(arg, requireVal(arg));
       } else if (arg == "--t-fluid") {
@@ -539,6 +703,12 @@ int main(int argc, char* argv[]) {
                        EdgeBoundaryCondition::robin(5.0, [t_fluid](double, double) { return t_fluid; }));
         config.bcs.set(BoundaryEdge::South, EdgeBoundaryCondition::adiabatic());
         config.bcs.set(BoundaryEdge::North, EdgeBoundaryCondition::adiabatic());
+      } else if (bc_preset == "custom") {
+        config.bcs = parseWallBCs2D(wall_bcs_spec, pin_body);
+        if (pin_body) {
+          config.assembly.enforce_body_temperature = true;
+          config.assembly.body_temperature = t_body;
+        }
       } else {
         throw std::invalid_argument("Unknown boundary preset: " + bc_preset);
       }
@@ -672,6 +842,12 @@ int main(int argc, char* argv[]) {
         config.bcs.set(BoundaryFace3D::YMax, FaceBoundaryCondition3D::adiabatic());
         config.bcs.set(BoundaryFace3D::ZMin, FaceBoundaryCondition3D::adiabatic());
         config.bcs.set(BoundaryFace3D::ZMax, FaceBoundaryCondition3D::adiabatic());
+      } else if (bc_preset == "custom") {
+        config.bcs = parseWallBCs3D(wall_bcs_spec, pin_body);
+        if (pin_body) {
+          config.assembly.enforce_body_temperature = true;
+          config.assembly.body_temperature = t_body;
+        }
       } else {
         throw std::invalid_argument("Unknown boundary preset: " + bc_preset);
       }

@@ -55,7 +55,8 @@ ALLOWED_INTERFACES = {
 ALLOWED_BLENDING = {"arithmetic", "harmonic"}
 ALLOWED_SOLVERS = {"cg", "bicgstab"}
 ALLOWED_PRECONDS = {"none", "jacobi", "ssor"}
-ALLOWED_BCS = {"benchmark", "heated_plate", "heated_body", "convective"}
+ALLOWED_BCS = {"benchmark", "heated_plate", "heated_body", "convective", "custom"}
+ALLOWED_WALL_BC_TYPES = {"dirichlet", "neumann", "insulated", "robin"}
 
 
 class SolverExecutionError(RuntimeError):
@@ -67,7 +68,18 @@ class SolverTimeoutError(TimeoutError):
 
 
 def _parse_finite_float(name: str, value: Any) -> float:
-    """Converts a parameter to float and rejects NaN or infinite values."""
+    """Converts a parameter to float and rejects NaN or infinite values.
+
+    Args:
+        name: Human-readable parameter name for error messages.
+        value: Raw value parsed from the JSON request body.
+
+    Returns:
+        Validated finite floating-point number.
+
+    Raises:
+        ValueError: If ``value`` cannot be parsed or is NaN/infinite.
+    """
     try:
         num = float(value)
     except (TypeError, ValueError) as exc:
@@ -78,7 +90,18 @@ def _parse_finite_float(name: str, value: Any) -> float:
 
 
 def _parse_positive_float(name: str, value: Any) -> float:
-    """Converts a parameter to float and requires a strictly positive finite value."""
+    """Converts a parameter to float and requires a strictly positive finite value.
+
+    Args:
+        name: Human-readable parameter name for error messages.
+        value: Raw numeric parameter (for example conductivity or radius).
+
+    Returns:
+        Validated finite float strictly greater than zero.
+
+    Raises:
+        ValueError: If ``value`` is non-finite or <= 0.
+    """
     num = _parse_finite_float(name, value)
     if num <= 0.0:
         raise ValueError(f"{name} must be strictly positive (got {num}).")
@@ -86,7 +109,18 @@ def _parse_positive_float(name: str, value: Any) -> float:
 
 
 def _parse_positive_int(name: str, value: Any) -> int:
-    """Converts a parameter to int and requires a strictly positive integer."""
+    """Converts a parameter to int and requires a strictly positive integer.
+
+    Args:
+        name: Human-readable parameter name for error messages.
+        value: Raw integer value (for example spatial dimension or grid resolution).
+
+    Returns:
+        Validated integer strictly greater than zero.
+
+    Raises:
+        ValueError: If ``value`` is boolean, non-integer, or <= 0.
+    """
     if isinstance(value, bool):
         raise ValueError(f"{name} must be a positive integer.")
     try:
@@ -99,7 +133,12 @@ def _parse_positive_int(name: str, value: Any) -> int:
 
 
 def _register_run_dir(run_id: str, run_dir: Path) -> None:
-    """Tracks a completed run directory and prunes old temporary runs."""
+    """Tracks a completed per-run temporary directory and prunes old runs.
+
+    Args:
+        run_id: Unique hexadecimal identifier for the completed solve.
+        run_dir: Isolated temporary folder storing that run's CSV/VTK/JSON files.
+    """
     global LATEST_RUN_ID
     stale: List[Path] = []
     with RUN_LOCK:
@@ -113,7 +152,14 @@ def _register_run_dir(run_id: str, run_dir: Path) -> None:
 
 
 def _lookup_run_dir(run_id: Optional[str]) -> Optional[Path]:
-    """Resolves a tracked run directory by run_id (or the latest run)."""
+    """Resolves a tracked run directory by run_id, or returns the latest run.
+
+    Args:
+        run_id: Optional run identifier from the download query string.
+
+    Returns:
+        Path to the isolated run directory if present, otherwise ``None``.
+    """
     with RUN_LOCK:
         target = run_id if run_id else LATEST_RUN_ID
         if not target:
@@ -276,6 +322,38 @@ def run_simulation(binary: Path, params: Dict[str, Any], timeout_s: int = 120) -
     if bc not in ALLOWED_BCS:
         raise ValueError(f"Unsupported boundary preset: {bc}")
 
+    wall_bcs_spec = ""
+    pin_body = bool(params.get("pin_body", False))
+    if bc == "custom":
+        raw_walls = params.get("wall_bcs")
+        if not isinstance(raw_walls, dict) or not raw_walls:
+            raise ValueError("Custom boundary mode requires a wall_bcs dictionary.")
+        wall_order = (
+            ("west", "east", "south", "north")
+            if dim == 2
+            else ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")
+        )
+        terms_bc: List[str] = []
+        well_posed = pin_body
+        for wname in wall_order:
+            cfg = raw_walls.get(wname, {"type": "insulated", "value": 0.0, "h": 5.0})
+            if not isinstance(cfg, dict):
+                raise ValueError(f"Wall BC entry for {wname} must be an object.")
+            wtype = str(cfg.get("type", "insulated"))
+            if wtype not in ALLOWED_WALL_BC_TYPES:
+                raise ValueError(f"Unsupported wall BC type for {wname}: {wtype}")
+            wval = 0.0 if wtype == "insulated" else _parse_finite_float(f"{wname} value", cfg.get("value", 0.0))
+            wh = _parse_positive_float(f"{wname} h", cfg.get("h", 5.0)) if wtype == "robin" else 5.0
+            if wtype in ("dirichlet", "robin"):
+                well_posed = True
+            terms_bc.append(f"{wname}:{wtype}:{wval}:{wh}")
+        if not well_posed:
+            raise ValueError(
+                "Custom wall BCs require at least one Dirichlet or Robin wall "
+                "(or pinned object temperature) for a unique steady-state solution."
+            )
+        wall_bcs_spec = ";".join(terms_bc)
+
     csg_spec = ""
     if geometry == "custom_csg":
         parts = params.get("csg_parts", [])
@@ -337,6 +415,10 @@ def run_simulation(binary: Path, params: Dict[str, Any], timeout_s: int = 120) -
     ]
     if csg_spec:
         cmd.extend(["--csg-spec", csg_spec])
+    if wall_bcs_spec:
+        cmd.extend(["--wall-bcs", wall_bcs_spec])
+    if bc == "custom" and pin_body:
+        cmd.append("--pin-body")
     if dim == 3:
         cmd.extend(["--nz", str(nz)])
 
@@ -433,6 +515,12 @@ def make_handler(
             return False
 
         def _send_json(self, code: int, payload: Dict[str, Any]) -> None:
+            """Serializes and writes a UTF-8 JSON HTTP response.
+
+            Args:
+                code: HTTP status code (for example 200, 400, 403, 500, 504).
+                payload: JSON-serializable dictionary payload.
+            """
             body = json.dumps(payload).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -441,6 +529,13 @@ def make_handler(
             self.wfile.write(body)
 
         def _send_file(self, filepath: Path, content_type: str, download_name: Optional[str] = None) -> None:
+            """Streams a local file over HTTP with optional attachment headers.
+
+            Args:
+                filepath: Local file path to serve.
+                content_type: MIME content-type header value.
+                download_name: Optional filename for ``Content-Disposition``.
+            """
             if not filepath.is_file():
                 self._send_json(404, {"error": f"File not found: {filepath.name}"})
                 return

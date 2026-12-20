@@ -31,14 +31,14 @@ Because $k > 0$, $\gamma \ge 0$, and $h > 0$, the assembled stiffness matrix $\m
 
 ---
 
-## 3. Signed Distance Fields, CSG, and Material Mixing
+## 3. Immersed Boundary Method, SDFs, and Material Mixing
 
-Shapes are represented implicitly by their Signed Distance Function $d(\mathbf{x})$ ($d < 0$ inside, $d = 0$ on the boundary, $d > 0$ outside) and combined via CSG rules:
+Instead of generating a custom mesh that conforms to every curve of the solid object, the Immersed Boundary Method (IBM) keeps a fixed Cartesian grid over the full domain and locates the solid implicitly through its Signed Distance Function $d(\mathbf{x})$ ($d < 0$ inside, $d = 0$ on the surface, $d > 0$ outside). Complex shapes are composed via CSG rules without remeshing:
 - **Union:** $\min(d_A, d_B)$ (or $C^1$-smooth polynomial minimum)
 - **Intersection:** $\max(d_A, d_B)$
 - **Difference:** $\max(d_A, -d_B)$
 
-Phase transition models include Smooth Cosine ($C^1$), Smooth Tanh ($C^\infty$), Sharp Quadrature-Point, and Sharp Cell-by-Cell, paired with either Arithmetic ($k = \phi k_1 + (1-\phi)k_2$) or Harmonic ($k = (\phi/k_1 + (1-\phi)/k_2)^{-1}$) conductivity mixing.
+Cut cells intersected by the interface are handled by one of four IBM models: Sharp Quadrature Sampling (`sharp_gauss`, default sub-cell integration), Smooth Cosine ($C^1$ Peskin-style band of half-width $\varepsilon = \alpha h$), Smooth Tanh ($C^\infty$), or Sharp Cell-by-Cell (`sharp_element`), paired with either Arithmetic ($k = \phi k_1 + (1-\phi)k_2$) or Harmonic ($k = (\phi/k_1 + (1-\phi)/k_2)^{-1}$) conductivity mixing. Temperature continuity across the interface is built into the continuous finite element basis, while normal flux continuity emerges directly from the weak form.
 
 ---
 
